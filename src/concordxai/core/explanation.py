@@ -12,28 +12,17 @@ import numpy as np
 
 @dataclass
 class Explanation:
-    """Feature attributions produced by one explanation method in one run.
+    #Feature attributions produced by one explanation method in one run.
 
-    Attributes:
-        method: Name of the method, "shap", "lime" or "permutation".
-        values: Local attributions with shape (n_instances, n_features), or
-            global importances with shape (n_features,).
-        feature_names: One name per feature, in column order.
-        signed: True if values carry a direction (SHAP, LIME); False for
-            permutation importance.
-        seed: Random seed used for this run, or None if the method is deterministic.
-        settings: Method settings used (e.g. number of LIME samples), stored for
-            the report and the exported script.
-    """
 
-    method: str
-    values: np.ndarray
-    feature_names: list[str]
-    signed: bool
-    seed: int | None = None
-    settings: dict[str, Any] = field(default_factory=dict)
+    method: str #name of method
+    values: np.ndarray #the importance numbers --> local (SHAP/LIME): table with one row per person/one column per feature or global (PI); one number
+    feature_names: list[str] #one name per feature
+    signed: bool #true if values have direction +/-(SHAP/LIME, false for permutation importance)
+    seed: int | None = None #random seed for repropducibilty 
+    settings: dict[str, Any] = field(default_factory=dict) #method's e.g. number of samples
 
-    def __post_init__(self) -> None:
+    def __post_init__(self) -> None: #runs automatically 
         self.values = np.asarray(self.values, dtype=float)
         if self.values.ndim not in (1, 2):
             raise ValueError("values must be 1-D (global) or 2-D (local)")
@@ -42,11 +31,11 @@ class Explanation:
 
     @property
     def is_local(self) -> bool:
-        """True if the explanation holds one row of attributions per instance."""
+        """True if the explanation holds one row of attributions per instance.""" #local or global
         return self.values.ndim == 2
 
     def global_importance(self) -> np.ndarray:
-        """Global importance per feature: mean absolute attribution over instances."""
+        """Global importance per feature: mean absolute attribution over instances.""" #turns table into one ranking (average) to be able to compare SHAP/LIME to PI
         if self.is_local:
             return np.abs(self.values).mean(axis=0)
         return np.abs(self.values)
