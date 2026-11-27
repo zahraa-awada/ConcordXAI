@@ -34,7 +34,7 @@ class Explanation:
         """True if the explanation holds one row of attributions per instance.""" #local or global
         return self.values.ndim == 2
 
-    def global_importance(self) -> np.ndarray:
+    def global_importance(self) -> np.ndarray: #builds global ranking
         """Global importance per feature: mean absolute attribution over instances.""" #turns table into one ranking (average) to be able to compare SHAP/LIME to PI
         if self.is_local:
             return np.abs(self.values).mean(axis=0)
