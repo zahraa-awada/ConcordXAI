@@ -239,6 +239,7 @@ def plot_rank_dots(runs_by_method: Mapping[str, Runs], top: int = 12) -> Figure:
 
 
 # Table-like heatmap of the rank of each feature for every method
+def plot_rank_heatmap(runs_by_method: Mapping[str, Runs], top: int = 12) -> Figure:
     methods = _check_methods(runs_by_method)
     ranks = {m: _ranks(_global(runs_by_method[m])[0]) for m in methods}
     order = np.argsort(np.mean([ranks[m] for m in methods], axis=0), kind="stable")[:top]
