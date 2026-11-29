@@ -53,14 +53,18 @@ def rank_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
 
 def sign_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
     a, b = _validate_inputs(a, b, k)
+
     top_a = np.argsort(np.abs(a))[::-1][:k]
-    top_b = np.argsort(np.abs(b ))[::-1][:k]
+    top_b = np.argsort(np.abs(b))[::-1][:k]
 
     common_features = set(top_a) & set(top_b)
-    same_sign = sum(np.sign(a[i]) == np.sign(b[i]) for i in common_features)
-    if len(common_features) == 0:
-        return 0.0
-    return same_sign / len(common_features)
+
+    same_sign = sum(
+        np.sign(a[i]) == np.sign(b[i])
+        for i in common_features
+    )
+
+    return same_sign / k
 
 
 def signed_rank_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
@@ -79,6 +83,12 @@ def rank_correlation(a: np.ndarray, b: np.ndarray) -> float:
     """Spearman correlation between the rankings of all features."""
     a, b = _validate_inputs(a, b)
 
+    if len(a) < 2:
+        return 0.0
+
+    if np.all(a == a[0]) or np.all(b == b[0]):
+        return 0.0
+
     correlation, _ = spearmanr(np.abs(a), np.abs(b))
 
     return float(correlation)
@@ -86,24 +96,22 @@ def rank_correlation(a: np.ndarray, b: np.ndarray) -> float:
 def pairwise_rank_agreement(a: np.ndarray, b: np.ndarray) -> float:
     """Fraction of feature pairs that a and b order the same way."""
     a, b = _validate_inputs(a, b)
-    n = len(a)
 
+    n = len(a)
     same_order = 0
 
     for i in range(n):
         for j in range(i + 1, n):
 
-            if (abs(a[i]) - abs(a[j])) * (abs(b[i]) - abs(b[j])) > 0:
+            order_a = abs(a[i]) > abs(a[j])
+            order_b = abs(b[i]) > abs(b[j])
+
+            if order_a == order_b:
                 same_order += 1
+
     total_pairs = n * (n - 1) / 2
+
     if total_pairs == 0:
         return 0.0
 
     return same_order / total_pairs
-
-a_invalid = np.array([0.8, 0.5, 0.3])
-b_invalid = np.array([0.9, 0.4])
-try:
-    feature_agreement(a_invalid, b_invalid)
-except ValueError as e:
-    print("Different lengths test:", e)
