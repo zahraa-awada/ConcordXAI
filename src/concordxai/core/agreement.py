@@ -1,39 +1,109 @@
-"""Agreement metrics of Krishna et al. (2024) between two explanations.
+import numpy as np 
+from scipy.stats import spearmanr
 
-Each metric compares two attribution vectors for the same features and returns
-a value between 0 and 1 (rank correlation: between -1 and 1).
-"""
+def _validate_inputs(a: np.ndarray, b: np.ndarray, k: int = None):
 
-from __future__ import annotations
-#to be implemented
-import numpy as np
+    a = np.asarray(a,dtype= float)
+    b = np.asarray(b , dtype =float)
+
+
+    if a.ndim !=1 or b.ndim != 1:
+        raise ValueError("Both inputs must be one-dimensional arrays.")
+
+
+    if len(a )!=len(b):
+        raise ValueError("Both arrays must have the same length.")
+
+
+    if len(a)==0:
+        raise ValueError("Arrays cannot be empty.")
+
+
+    if not np.all(np.isfinite(a )) or not np.all(np.isfinite(b)):
+        raise ValueError("Arrays cannot contain NaN or infinite values.")
+    if k is not None:
+        if not isinstance(k, (int, np.integer)) or isinstance(k, ( bool, np.bool_)):
+            raise ValueError("k must be an integer.")
+        if k <=0 or k>len(a ):
+            raise ValueError("k must be between 1 and the number of features")
+    return a, b
 
 
 def feature_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
-    """Fraction of the top-k features (by absolute value) shared by a and b."""
-    raise NotImplementedError
+    a, b = _validate_inputs(a, b, k)
+    top_a = np.argsort(np.abs(a))[::-1][:k]
+   
+    top_b = np.argsort(np.abs(b))[::-1][:k]
+
+    common_features = len(set(top_a) & set(top_b))
+
+    return common_features / k
 
 
 def rank_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
-    """Fraction of the top-k features at the same rank in a and b."""
-    raise NotImplementedError
 
+    a, b = _validate_inputs(a, b , k)
+
+    top_a = np.argsort(np.abs(a ))[::-1][:k]
+
+    top_b = np.argsort(np.abs(b))[::-1][:k]
+    same_rank = np.sum(top_a == top_b)
+
+    return same_rank / k
 
 def sign_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
-    """Fraction of shared top-k features with the same sign in a and b."""
-    raise NotImplementedError
+    a, b = _validate_inputs(a, b, k)
+    top_a = np.argsort(np.abs(a))[::-1][:k]
+    top_b = np.argsort(np.abs(b ))[::-1][:k]
+
+    common_features = set(top_a) & set(top_b)
+    same_sign = sum(np.sign(a[i]) == np.sign(b[i]) for i in common_features)
+    if len(common_features) == 0:
+        return 0.0
+    return same_sign / len(common_features)
 
 
 def signed_rank_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
-    """Fraction of top-k features with the same rank and the same sign."""
-    raise NotImplementedError
+    a, b = _validate_inputs(a, b, k)
+    top_a = np.argsort(np.abs(a))[::-1][:k]
+    top_b = np.argsort(np.abs(b))[::-1][:k]
+    same_rank_and_sign = np.sum(
+        ( top_a == top_b) &
+        (np.sign(a[top_a]) == np.sign(b[top_b]))
+    ) 
+    return same_rank_and_sign / k
+
 
 
 def rank_correlation(a: np.ndarray, b: np.ndarray) -> float:
     """Spearman correlation between the rankings of all features."""
-    raise NotImplementedError
+    a, b = _validate_inputs(a, b)
 
+    correlation, _ = spearmanr(np.abs(a), np.abs(b))
+
+    return float(correlation)
 
 def pairwise_rank_agreement(a: np.ndarray, b: np.ndarray) -> float:
     """Fraction of feature pairs that a and b order the same way."""
-    raise NotImplementedError
+    a, b = _validate_inputs(a, b)
+    n = len(a)
+
+    same_order = 0
+
+    for i in range(n):
+        for j in range(i + 1, n):
+
+            if (abs(a[i]) - abs(a[j])) * (abs(b[i]) - abs(b[j])) > 0:
+                same_order += 1
+    total_pairs = n * (n - 1) / 2
+    if total_pairs == 0:
+        return 0.0
+
+    return same_order / total_pairs
+
+a_invalid = np.array([0.8, 0.5, 0.3])
+b_invalid = np.array([0.9, 0.4])
+try:
+    feature_agreement(a_invalid, b_invalid)
+except ValueError as e:
+    print("Different lengths test:", e)
