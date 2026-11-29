@@ -2,6 +2,7 @@
 
     explanations   -> CSV, one row per explained person (local) or one row per run (global)
     global ranking -> CSV, one row per run, one column per feature
+    agreement      -> CSV, one row per pair of methods, one column per agreement metric
     stability      -> CSV, one row per pair of methods compared against their seed noise
     metadata       -> JSON, settings, package versions and fingerprints (hashes) of the input
                       files, so anyone can check they rerun the analysis on the same files
@@ -17,15 +18,37 @@ import json
 import platform
 from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
+from functools import partial
 from importlib.metadata import PackageNotFoundError, version
+from itertools import combinations
 from pathlib import Path
 from typing import Any, Sequence
 
 import numpy as np
 import pandas as pd
 
+from concordxai.core.agreement import (
+    feature_agreement,
+    pairwise_rank_agreement,
+    rank_agreement,
+    rank_correlation,
+    sign_agreement,
+    signed_rank_agreement,
+)
 from concordxai.core.explanation import Explanation
-from concordxai.core.stability import NoiseComparison
+from concordxai.core.stability import NoiseComparison, compare
+
+# The six agreement metrics of Krishna et al. The first four only look at the top-k features.
+TOP_K_METRICS = {
+    "feature_agreement": feature_agreement,
+    "rank_agreement": rank_agreement,
+    "sign_agreement": sign_agreement,
+    "signed_rank_agreement": signed_rank_agreement,
+}
+ALL_FEATURE_METRICS = {
+    "rank_correlation": rank_correlation,
+    "pairwise_rank_agreement": pairwise_rank_agreement,
+}
 
 # Packages whose versions change the results, recorded in the metadata.
 PACKAGES = ["concordxai", "numpy", "pandas", "scipy", "scikit-learn", "shap", "lime"]
@@ -95,6 +118,33 @@ def stability_table(results: Sequence[NoiseComparison], metric: str = "", level:
     return pd.DataFrame(rows)
 
 
+# Agreement between methods: one row per pair of methods, one column per metric.
+# Takes one explanation per method (e.g. the seed-0 run of SHAP, LIME and permutation).
+# level="global" -> compares the overall rankings, works for every pair.
+# level="local"  -> compares person by person; pairs with permutation (no per-person values) are skipped.
+def agreement_table(explanations: Sequence[Explanation], k: int = 5, level: str = "global") -> pd.DataFrame:
+    methods = [e.method for e in explanations]
+    if len(explanations) < 2:
+        raise ValueError("At least 2 explanations are needed to measure agreement.")
+    if len(set(methods)) != len(methods):
+        raise ValueError(f"Give one explanation per method, got {methods}.")
+
+    rows = []
+    for a, b in combinations(explanations, 2):
+        if level == "local" and not (a.is_local and b.is_local):
+            continue
+        row = {"method_a": a.method, "method_b": b.method, "level": level, "k": k}
+        for name, metric in TOP_K_METRICS.items():
+            row[name] = compare(a, b, partial(metric, k=k), level)
+        for name, metric in ALL_FEATURE_METRICS.items():
+            row[name] = compare(a, b, metric, level)
+        rows.append(row)
+
+    if not rows:
+        raise ValueError("No pair of methods can be compared at this level.")
+    return pd.DataFrame(rows)
+
+
 # Writes any table to a CSV file.
 def export_table(table: pd.DataFrame, path: str | Path) -> Path:
     path = _prepare_path(path)
@@ -108,6 +158,10 @@ def export_explanations(explanations: Sequence[Explanation], path: str | Path) -
 
 def export_global_importance(explanations: Sequence[Explanation], path: str | Path) -> Path:
     return export_table(global_importance_table(explanations), path)
+
+
+def export_agreement(explanations: Sequence[Explanation], path: str | Path, k: int = 5, level: str = "global") -> Path:
+    return export_table(agreement_table(explanations, k, level), path)
 
 
 def export_stability(results: Sequence[NoiseComparison], path: str | Path, metric: str = "", level: str = "") -> Path:
