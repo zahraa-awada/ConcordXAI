@@ -1,6 +1,7 @@
 #Loading models and data; exporting reports and reproducible scripts.
 
 from concordxai.io.export import (
+    export_agreement,
     export_explanations,
     export_global_importance,
     export_json,
@@ -18,6 +19,7 @@ from concordxai.io.loading import (
 )
 
 __all__ = [
+    "export_agreement",
     "export_explanations",
     "export_global_importance",
     "export_json",

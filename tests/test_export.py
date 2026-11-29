@@ -12,8 +12,10 @@ import pytest
 from concordxai.core.explanation import Explanation
 from concordxai.core.stability import NoiseComparison, Summary
 from concordxai.io.export import (
+    agreement_table,
     environment_info,
     explanation_table,
+    export_agreement,
     export_explanations,
     export_global_importance,
     export_json,
@@ -87,6 +89,68 @@ def test_export_stability(tmp_path):
     assert row["cross_mean"] == 0.3
     assert row["gap"] == pytest.approx(0.5)
     assert bool(row["beyond_noise"]) is True
+
+
+METRIC_COLUMNS = [
+    "feature_agreement", "rank_agreement", "sign_agreement",
+    "signed_rank_agreement", "rank_correlation", "pairwise_rank_agreement",
+]
+
+
+def global_run(method, values):
+    return Explanation(method=method, values=values, feature_names=["f0", "f1", "f2"], signed=False, seed=0)
+
+
+# 3 methods give 3 pairs. Identical rankings agree perfectly; reversed rankings (k=2) are checked by hand:
+#   a = [3, 2, 1] -> top 2 = f0, f1      c = [1, 2, 3] -> top 2 = f2, f1
+#   shared top features: f1 only -> 1/2;  same position: f1 is 2nd in both -> 1/2
+#   every pair of features is ordered the opposite way -> pairwise 0, Spearman -1
+def test_agreement_table_known_answers():
+    runs = [global_run("shap", [3, 2, 1]), global_run("lime", [3, 2, 1]), global_run("permutation", [1, 2, 3])]
+    table = agreement_table(runs, k=2)
+    assert list(table.columns) == ["method_a", "method_b", "level", "k"] + METRIC_COLUMNS
+    assert [(r.method_a, r.method_b) for r in table.itertuples()] == [
+        ("shap", "lime"), ("shap", "permutation"), ("lime", "permutation")
+    ]
+
+    same = table.iloc[0]
+    assert all(same[m] == pytest.approx(1.0) for m in METRIC_COLUMNS)
+
+    reversed_ = table.iloc[1]
+    assert reversed_["feature_agreement"] == 0.5
+    assert reversed_["rank_agreement"] == 0.5
+    assert reversed_["pairwise_rank_agreement"] == 0.0
+    assert reversed_["rank_correlation"] == pytest.approx(-1.0)
+
+
+# At the local level only SHAP and LIME have per-person values, so the pairs with permutation are skipped.
+def test_agreement_table_local_skips_permutation():
+    shap = Explanation(method="shap", values=[[3, 2, 1], [1, 2, 3]], feature_names=["f0", "f1", "f2"], signed=True)
+    lime = Explanation(method="lime", values=[[3, 2, 1], [3, 2, 1]], feature_names=["f0", "f1", "f2"], signed=True)
+    table = agreement_table([shap, lime, global_run("permutation", [1, 2, 3])], k=2, level="local")
+    assert len(table) == 1
+    row = table.iloc[0]
+    assert (row["method_a"], row["method_b"], row["level"]) == ("shap", "lime", "local")
+    # person 1 agrees fully (1), person 2 is reversed (0) -> average 0.5
+    assert row["pairwise_rank_agreement"] == pytest.approx(0.5)
+
+
+# Two runs of the same method, a single explanation, or no comparable pair are rejected.
+def test_agreement_table_rejects_bad_inputs():
+    with pytest.raises(ValueError):
+        agreement_table([global_run("shap", [3, 2, 1]), global_run("shap", [1, 2, 3])])
+    with pytest.raises(ValueError):
+        agreement_table([global_run("shap", [3, 2, 1])])
+    with pytest.raises(ValueError):
+        agreement_table([global_run("shap", [3, 2, 1]), global_run("permutation", [1, 2, 3])], level="local")
+
+
+def test_export_agreement(tmp_path):
+    runs = [global_run("shap", [3, 2, 1]), global_run("permutation", [1, 2, 3])]
+    table = pd.read_csv(export_agreement(runs, tmp_path / "agreement.csv", k=2))
+    assert len(table) == 1
+    assert table.loc[0, "k"] == 2
+    assert table.loc[0, "rank_correlation"] == pytest.approx(-1.0)
 
 
 # Folders that do not exist yet are created.
