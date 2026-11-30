@@ -6,6 +6,7 @@ from sklearn.linear_model import LinearRegression, LogisticRegression
 
 from concordxai.io import (
     check_compatibility,
+    guess_label_column,
     load_dataset,
     load_model,
     prepare_data,
@@ -98,6 +99,21 @@ def test_load_dataset_label_optional_but_present(files):
 
 def test_read_columns(files):
     assert read_columns(files[1]) == ["age", "income", "debt", "label"]
+
+
+# A column named target/label/class/y (any capitals) is picked first, otherwise the last column.
+@pytest.mark.parametrize("columns, expected", [
+    (["age", "Target", "debt"], "Target"),
+    (["y", "age", "label"], "label"),  # "label" comes before "y" in the list of known names
+    (["age", "income", "outcome"], "outcome"),
+])
+def test_guess_label_column(columns, expected):
+    assert guess_label_column(columns) == expected
+
+
+def test_guess_label_column_empty():
+    with pytest.raises(ValueError):
+        guess_label_column([])
 
 
 # ---- check_compatibility ----

@@ -70,6 +70,20 @@ def read_columns(path: str | Path) -> list[str]:
     return list(pd.read_csv(path, nrows=0).columns)
 
 
+LABEL_NAMES = ("target", "label", "class", "y")
+
+
+# Best guess for the label column: one named target, label, class or y (any capitals), otherwise the last column.
+def guess_label_column(columns: list[str]) -> str:
+    if not columns:
+        raise ValueError("The dataset has no columns.")
+    by_lower = {c.lower(): c for c in columns}
+    for name in LABEL_NAMES:
+        if name in by_lower:
+            return by_lower[name]
+    return columns[-1]
+
+
 # Checks the dataset fits the model: same features, numeric, no missing values,
 # and (if y is given) labels the model knows. Returns X with its columns in the
 # same order the model was trained with.

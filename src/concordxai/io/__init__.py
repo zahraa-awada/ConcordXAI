@@ -12,6 +12,7 @@ from concordxai.io.export import (
 )
 from concordxai.io.loading import (
     check_compatibility,
+    guess_label_column,
     load_dataset,
     load_model,
     prepare_data,
@@ -29,6 +30,7 @@ __all__ = [
     "export_stability",
     "export_table",
     "check_compatibility",
+    "guess_label_column",
     "load_dataset",
     "load_model",
     "prepare_data",
