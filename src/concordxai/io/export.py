@@ -6,6 +6,7 @@
     stability      -> CSV, one row per pair of methods compared against their seed noise
     metadata       -> JSON, settings, package versions and fingerprints (hashes) of the input
                       files, so anyone can check they rerun the analysis on the same files
+    figures        -> PNG, PDF or SVG, any figure made by core.plots
 
 The *_table functions build a pandas DataFrame (the GUI can show it directly);
 the export_* functions write it to a file and return the path.
@@ -26,6 +27,7 @@ from typing import Any, Sequence
 
 import numpy as np
 import pandas as pd
+from matplotlib.figure import Figure
 
 from concordxai.core.agreement import (
     feature_agreement,
@@ -149,6 +151,19 @@ def agreement_table(explanations: Sequence[Explanation], k: int = 5, level: str 
 def export_table(table: pd.DataFrame, path: str | Path) -> Path:
     path = _prepare_path(path)
     table.to_csv(path, index=False)
+    return path
+
+
+FIGURE_FORMATS = {".png", ".pdf", ".svg"}
+
+
+# Saves any figure from core.plots. The format comes from the extension: .png, .pdf or .svg.
+# dpi only matters for PNG (PDF and SVG are vector files and stay sharp at any size).
+def export_figure(fig: Figure, path: str | Path, dpi: int = 300) -> Path:
+    if Path(path).suffix.lower() not in FIGURE_FORMATS:
+        raise ValueError(f"Figures can be saved as {sorted(FIGURE_FORMATS)}, got '{Path(path).suffix}'.")
+    path = _prepare_path(path)
+    fig.savefig(path, dpi=dpi, bbox_inches="tight")
     return path
 
 

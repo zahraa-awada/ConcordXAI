@@ -3,6 +3,7 @@
 from concordxai.io.export import (
     export_agreement,
     export_explanations,
+    export_figure,
     export_global_importance,
     export_json,
     export_metadata,
@@ -21,6 +22,7 @@ from concordxai.io.loading import (
 __all__ = [
     "export_agreement",
     "export_explanations",
+    "export_figure",
     "export_global_importance",
     "export_json",
     "export_metadata",
