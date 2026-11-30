@@ -35,7 +35,14 @@ from concordxai.io.export import (
     metrics_for,
     stability_table,
 )
-from concordxai.io.loading import check_compatibility, load_dataset, load_model, prepare_data, read_columns
+from concordxai.io.loading import (
+    check_compatibility,
+    guess_label_column,
+    load_dataset,
+    load_model,
+    prepare_data,
+    read_columns,
+)
 
 METHODS = ["shap", "lime", "permutation"]
 METRICS = metrics_for("local")  # all six
@@ -131,7 +138,8 @@ def step_load(out: Path) -> dict:
     data_path, columns = _ask_until_ok("Dataset (CSV file)", dataset)
     print("Columns in the dataset:")
     _numbered(columns)
-    target = _ask_until_ok("Which column is the label? (number or name)", _one_of(columns), default=len(columns))
+    target = _ask_until_ok("Which column is the label? (number or name)", _one_of(columns),
+                           default=guess_label_column(columns))
     X, y = load_dataset(data_path, target)
     print(f"  {len(X)} rows, {X.shape[1]} features, label '{target}'")
 

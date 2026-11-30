@@ -1,15 +1,11 @@
 """
 The interactive session is tested by replacing input() with a list of prepared answers.
-A tiny dataset and model are made in pytest's tmp_path so the explainers run in a few seconds.
+The tiny dataset and model come from the `files` fixture in conftest.py.
 """
 
 import json
 
-import joblib
-import numpy as np
-import pandas as pd
 import pytest
-from sklearn.linear_model import LogisticRegression
 
 from concordxai.cli import main
 
@@ -19,19 +15,6 @@ def test_version_flag(capsys):
         main(["--version"])
     assert exc.value.code == 0
     assert "0.1.0" in capsys.readouterr().out
-
-
-# Dataset with 3 features (label is the last column) and a model trained on it.
-@pytest.fixture
-def files(tmp_path):
-    rng = np.random.default_rng(0)
-    X = pd.DataFrame(rng.normal(size=(40, 3)), columns=["age", "income", "debt"])
-    X["income_copy"] = X["income"] * 2 + rng.normal(scale=0.01, size=40)  # correlated with income
-    y = (X["income"] - X["debt"] > 0).astype(int)
-    data = X.assign(label=y)
-    data.to_csv(tmp_path / "data.csv", index=False)
-    joblib.dump(LogisticRegression().fit(X, y), tmp_path / "model.joblib")
-    return tmp_path
 
 
 # Gives the prepared answers one by one in place of the keyboard.
