@@ -32,12 +32,14 @@ from concordxai.io.export import (
     export_global_importance,
     export_metadata,
     export_table,
+    metrics_for,
     stability_table,
 )
 from concordxai.io.loading import check_compatibility, load_dataset, load_model, prepare_data, read_columns
 
 METHODS = ["shap", "lime", "permutation"]
-METRICS = list(TOP_K_METRICS) + list(ALL_FEATURE_METRICS)
+METRICS = metrics_for("local")  # all six
+SIGNLESS = {"sign_agreement": "feature_agreement", "signed_rank_agreement": "rank_agreement"}
 ERRORS = (ValueError, TypeError, FileNotFoundError, IndexError)
 
 
@@ -223,14 +225,17 @@ def step_agreement(session: dict, out: Path) -> None:
 
     k = _ask_until_ok("k, the number of top features the top-k metrics look at",
                       _whole_number(1, n_features), default=min(5, n_features))
-    print("Metric for the seed-noise check:")
+    print("Metric for the seed-noise check (sign metrics are used at the local level only):")
     _numbered(METRICS)
-    metric_name = _ask_until_ok("Metric (number or name)", _one_of(METRICS), default=1)
-    metric = partial(TOP_K_METRICS[metric_name], k=k) if metric_name in TOP_K_METRICS else ALL_FEATURE_METRICS[metric_name]
+    chosen = _ask_until_ok("Metric (number or name)", _one_of(METRICS), default=1)
 
     # Global compares the overall rankings (every method). Local compares row by row (SHAP and LIME only).
     levels = ["global"] + (["local"] if "shap" in methods and "lime" in methods else [])
     for level in levels:
+        # Global values have no sign, so a sign metric is replaced by the same metric without signs.
+        metric_name = chosen if chosen in metrics_for(level) else SIGNLESS[chosen]
+        metric = partial(TOP_K_METRICS[metric_name], k=k) if metric_name in TOP_K_METRICS \
+            else ALL_FEATURE_METRICS[metric_name]
         print(f"\n--- {level.capitalize()} agreement ---")
 
         # Agreement table: one run per method (the first seed).
@@ -250,7 +255,7 @@ def step_agreement(session: dict, out: Path) -> None:
         export_table(stability_table(results, metric_name, level), out / f"stability_{level}.csv")
 
         print("\nPlots:")
-        for name in METRICS:
+        for name in metrics_for(level):
             _save(plots.plot_agreement_heatmap(table, name), out, f"agreement_{level}_{name}")
         _save(plots.plot_noise_baseline(runs, metric, metric_name, level), out, f"noise_baseline_{level}")
         if level == "local":
@@ -258,7 +263,7 @@ def step_agreement(session: dict, out: Path) -> None:
             _save(plots.plot_local_agreement(runs["shap"][0], runs["lime"][0], metric, metric_name,
                                              shap_lime.noise_floor), out, f"local_agreement_{metric_name}")
 
-    session.update(k=k, metric=metric_name)
+    session.update(k=k, metric=chosen)
 
 
 # Settings, package versions and fingerprints of the input files, so the analysis can be reproduced.

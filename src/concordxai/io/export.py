@@ -51,6 +51,15 @@ ALL_FEATURE_METRICS = {
     "rank_correlation": rank_correlation,
     "pairwise_rank_agreement": pairwise_rank_agreement,
 }
+# Metrics that compare signs (+/-). Global importance is always positive, so at the global level they would
+# only repeat feature_agreement and rank_agreement; they are used at the local level only.
+SIGN_METRICS = {"sign_agreement", "signed_rank_agreement"}
+
+
+# Names of the metrics that make sense at a level: all six for local, the four without signs for global.
+def metrics_for(level: str) -> list[str]:
+    names = list(TOP_K_METRICS) + list(ALL_FEATURE_METRICS)
+    return names if level == "local" else [m for m in names if m not in SIGN_METRICS]
 
 # Packages whose versions change the results, recorded in the metadata.
 PACKAGES = ["concordxai", "numpy", "pandas", "scipy", "scikit-learn", "shap", "lime"]
@@ -122,7 +131,7 @@ def stability_table(results: Sequence[NoiseComparison], metric: str = "", level:
 
 # Agreement between methods: one row per pair of methods, one column per metric.
 # Takes one explanation per method (e.g. the seed-0 run of SHAP, LIME and permutation).
-# level="global" -> compares the overall rankings, works for every pair.
+# level="global" -> compares the overall rankings, works for every pair. The sign metrics are left out.
 # level="local"  -> compares person by person; pairs with permutation (no per-person values) are skipped.
 def agreement_table(explanations: Sequence[Explanation], k: int = 5, level: str = "global") -> pd.DataFrame:
     methods = [e.method for e in explanations]
@@ -136,9 +145,8 @@ def agreement_table(explanations: Sequence[Explanation], k: int = 5, level: str 
         if level == "local" and not (a.is_local and b.is_local):
             continue
         row = {"method_a": a.method, "method_b": b.method, "level": level, "k": k}
-        for name, metric in TOP_K_METRICS.items():
-            row[name] = compare(a, b, partial(metric, k=k), level)
-        for name, metric in ALL_FEATURE_METRICS.items():
+        for name in metrics_for(level):
+            metric = partial(TOP_K_METRICS[name], k=k) if name in TOP_K_METRICS else ALL_FEATURE_METRICS[name]
             row[name] = compare(a, b, metric, level)
         rows.append(row)
 
