@@ -1,0 +1,115 @@
+"""Opens the real window and clicks through Load -> Settings -> Run.
+
+Skipped where no window can be opened (e.g. Linux CI without a screen) or ttkbootstrap is not installed.
+"""
+
+import time
+import tkinter as tk
+
+import pytest
+
+ttk = pytest.importorskip("ttkbootstrap")
+
+from concordxai.gui.app import LOAD, SETTINGS, TABS, App  # noqa: E402
+
+DIAGNOSTICS, RESULTS = TABS.index("7 Diagnostics"), TABS.index("3 Results")
+
+
+@pytest.fixture
+def app():
+    try:
+        root = ttk.Window(title="test", theme="bootstrap-light")
+    except tk.TclError:
+        pytest.skip("No screen available to open a window.")
+    root.withdraw()  # do not flash the window on screen
+    yield App(root)
+    root.destroy()
+
+
+# Lets the window process its events until `done()` is true (the run happens in a background thread).
+def wait_until(app, done, timeout=60):
+    end = time.time() + timeout
+    while not done():
+        if time.time() > end:
+            raise TimeoutError
+        app.root.update()
+        time.sleep(0.05)
+
+
+def load(app, files):
+    app.load_tab.model_path.set(str(files / "model.joblib"))
+    app.load_tab.test_path.set(str(files / "data.csv"))
+    app.load_tab.check()
+
+
+def preview_text(app, index):
+    return app.pages[index].status.cget("text")
+
+
+# At the start only Load is ready, but every step can be opened to see what it will contain.
+def test_every_step_can_be_opened_at_start(app):
+    assert len(TABS) == 8
+    assert app.tab_ready(LOAD)
+    assert not any(app.tab_ready(i) for i in range(SETTINGS, len(TABS)))
+    for i in range(len(TABS)):
+        app.select(i)
+        assert app.steps.active == i
+    assert "Load a model and data first" in preview_text(app, RESULTS)
+    assert str(app.settings_tab.run_button.cget("state")) == "disabled"
+
+
+def test_choosing_the_test_file_guesses_the_label(app, files):
+    app.load_tab.test_path.set(str(files / "data.csv"))
+    assert app.load_tab.label.get() == "label"
+    assert list(app.load_tab.label_box.cget("values")) == ["age", "income", "debt", "income_copy", "label"]
+
+
+def test_check_shows_an_error(app, files):
+    app.load_tab.model_path.set(str(files / "data.csv"))  # not a model
+    app.load_tab.test_path.set(str(files / "data.csv"))
+    app.load_tab.check()
+    assert app.load_tab.result_title.cget("text").startswith("✗")
+    assert not app.tab_ready(SETTINGS)
+
+
+# After Check: Settings and Diagnostics are ready (they only need the data); the result steps wait for a run.
+def test_load_then_change_input(app, files):
+    load(app, files)
+    assert app.load_tab.result_title.cget("text") == "✓ Model and data are compatible"
+    assert app.tab_ready(SETTINGS) and app.tab_ready(DIAGNOSTICS) and not app.tab_ready(RESULTS)
+    assert "Run the analysis first" in preview_text(app, RESULTS)
+    assert str(app.settings_tab.run_button.cget("state")) == "normal"
+    assert app.settings_tab.number_vars["k"].get() == "4"  # 4 features
+    assert app.settings_tab.class_var.get() == "1"
+
+    app.load_tab.train_path.set(str(files / "train.csv"))  # any change -> Check again
+    assert not app.tab_ready(SETTINGS) and not app.analysis.loaded
+    assert "Check again" in app.load_tab.result_title.cget("text")
+    assert str(app.settings_tab.run_button.cget("state")) == "disabled"
+
+
+def test_bad_setting_is_shown_without_running(app, files):
+    load(app, files)
+    app.settings_tab.number_vars["n_seeds"].set("1")
+    app.settings_tab.start()
+    assert "at least 2 seeds" in app.settings_tab.progress_text.cget("text")
+    assert not app.settings_tab.running
+
+
+def test_run_in_background_makes_result_steps_ready(app, files):
+    load(app, files)
+    tab = app.settings_tab
+    tab.method_vars["shap"].set(False)
+    for name, value in {"n_seeds": "2", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
+        tab.number_vars[name].set(value)
+
+    tab.start()
+    assert app.load_tab.locked  # Load can be seen but not changed while running
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith("Finished"))
+
+    assert not app.load_tab.locked
+    assert all(app.tab_ready(i) for i in range(len(TABS)))
+    assert preview_text(app, RESULTS).startswith("✓ Ready")
+    assert tab.progress_text.cget("text").startswith("Finished")
+    assert app.status.cget("text") == "Run finished · 2 methods × 2 seeds · 3 rows explained"
+    assert set(app.analysis.runs) == {"lime", "permutation"}
