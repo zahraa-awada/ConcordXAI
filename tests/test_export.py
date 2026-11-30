@@ -17,6 +17,7 @@ from concordxai.io.export import (
     explanation_table,
     export_agreement,
     export_explanations,
+    export_figure,
     export_global_importance,
     export_json,
     export_metadata,
@@ -151,6 +152,25 @@ def test_export_agreement(tmp_path):
     assert len(table) == 1
     assert table.loc[0, "k"] == 2
     assert table.loc[0, "rank_correlation"] == pytest.approx(-1.0)
+
+
+# A plot is saved in each format; the first bytes of the file show it really is that format.
+@pytest.mark.parametrize("suffix, start", [(".png", b"\x89PNG"), (".pdf", b"%PDF"), (".svg", b"<?xml")])
+def test_export_figure_formats(tmp_path, suffix, start):
+    from concordxai.core.plots import plot_importance
+
+    path = export_figure(plot_importance([local_exp()]), tmp_path / "figures" / f"importance{suffix}")
+    assert path.is_file()
+    assert path.read_bytes().startswith(start)
+
+
+# An unknown extension is rejected before anything is written.
+def test_export_figure_rejects_unknown_format(tmp_path):
+    from concordxai.core.plots import plot_importance
+
+    with pytest.raises(ValueError):
+        export_figure(plot_importance([local_exp()]), tmp_path / "importance.jpg")
+    assert not (tmp_path / "importance.jpg").exists()
 
 
 # Folders that do not exist yet are created.
