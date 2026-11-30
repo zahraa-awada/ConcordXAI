@@ -29,11 +29,15 @@ def _validate_inputs(a: np.ndarray, b: np.ndarray, k: int = None):
     return a, b
 
 
+# Positions of the k features with the largest |value|, most important first.
+# Tied features are kept in column order (kind="stable"), so ties are always broken the same way.
+def _top_k(values: np.ndarray, k: int) -> np.ndarray:
+    return np.argsort(-np.abs(values), kind="stable")[:k]
+
+
 def feature_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
     a, b = _validate_inputs(a, b, k)
-    top_a = np.argsort(np.abs(a))[::-1][:k]
-   
-    top_b = np.argsort(np.abs(b))[::-1][:k]
+    top_a, top_b = _top_k(a, k), _top_k(b, k)
 
     common_features = len(set(top_a) & set(top_b))
 
@@ -43,19 +47,14 @@ def feature_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
 def rank_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
 
     a, b = _validate_inputs(a, b , k)
-
-    top_a = np.argsort(np.abs(a ))[::-1][:k]
-
-    top_b = np.argsort(np.abs(b))[::-1][:k]
+    top_a, top_b = _top_k(a, k), _top_k(b, k)
     same_rank = np.sum(top_a == top_b)
 
     return same_rank / k
 
 def sign_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
     a, b = _validate_inputs(a, b, k)
-
-    top_a = np.argsort(np.abs(a))[::-1][:k]
-    top_b = np.argsort(np.abs(b))[::-1][:k]
+    top_a, top_b = _top_k(a, k), _top_k(b, k)
 
     common_features = set(top_a) & set(top_b)
 
@@ -69,8 +68,7 @@ def sign_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
 
 def signed_rank_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
     a, b = _validate_inputs(a, b, k)
-    top_a = np.argsort(np.abs(a))[::-1][:k]
-    top_b = np.argsort(np.abs(b))[::-1][:k]
+    top_a, top_b = _top_k(a, k), _top_k(b, k)
     same_rank_and_sign = np.sum(
         ( top_a == top_b) &
         (np.sign(a[top_a]) == np.sign(b[top_b]))

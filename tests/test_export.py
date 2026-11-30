@@ -92,7 +92,9 @@ def test_export_stability(tmp_path):
     assert bool(row["beyond_noise"]) is True
 
 
-METRIC_COLUMNS = [
+# Global importance has no sign, so the global table leaves out sign_agreement and signed_rank_agreement.
+METRIC_COLUMNS = ["feature_agreement", "rank_agreement", "rank_correlation", "pairwise_rank_agreement"]
+LOCAL_METRIC_COLUMNS = [
     "feature_agreement", "rank_agreement", "sign_agreement",
     "signed_rank_agreement", "rank_correlation", "pairwise_rank_agreement",
 ]
@@ -130,6 +132,7 @@ def test_agreement_table_local_skips_permutation():
     lime = Explanation(method="lime", values=[[3, 2, 1], [3, 2, 1]], feature_names=["f0", "f1", "f2"], signed=True)
     table = agreement_table([shap, lime, global_run("permutation", [1, 2, 3])], k=2, level="local")
     assert len(table) == 1
+    assert list(table.columns) == ["method_a", "method_b", "level", "k"] + LOCAL_METRIC_COLUMNS
     row = table.iloc[0]
     assert (row["method_a"], row["method_b"], row["level"]) == ("shap", "lime", "local")
     # person 1 agrees fully (1), person 2 is reversed (0) -> average 0.5

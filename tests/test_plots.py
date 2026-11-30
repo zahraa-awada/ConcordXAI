@@ -10,6 +10,7 @@ from matplotlib.figure import Figure
 from concordxai.core.agreement import feature_agreement, rank_correlation
 from concordxai.core.explanation import Explanation
 from concordxai.core.plots import (
+    _ranks,
     plot_agreement_heatmap,
     plot_importance,
     plot_importance_comparison,
@@ -133,3 +134,9 @@ def test_all_zero_importance(runs):
     zeros = [Explanation(method="permutation", values=np.zeros(5), feature_names=FEATURES, signed=False, seed=0)]
     assert isinstance(plot_importance(zeros), Figure)
     assert isinstance(plot_importance_comparison({"shap": runs["shap"], "permutation": zeros}), Figure)
+
+
+# Tied features share a rank instead of getting an arbitrary order that depends on the column order.
+def test_ranks_share_ties():
+    assert list(_ranks(np.array([0.5, 0.0, 0.0, 0.0]))) == [1, 2, 2, 2]
+    assert list(_ranks(np.array([0.1, 0.3, 0.3, 0.2]))) == [4, 1, 1, 3]

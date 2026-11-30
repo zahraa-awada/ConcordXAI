@@ -19,6 +19,7 @@ from typing import Callable, Mapping, Sequence
 import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
+from scipy.stats import rankdata
 
 from concordxai.core.explanation import Explanation
 from concordxai.core.stability import cross_agreement, noise_baseline, self_agreement
@@ -77,9 +78,10 @@ def _top(values: np.ndarray, top: int) -> np.ndarray:
     return np.argsort(-np.abs(values), kind="stable")[:top]
 
 
-# Rank of every feature, 1 = most important.
+# Rank of every feature, 1 = most important. Tied features share the best of their ranks,
+# e.g. importances [0.5, 0, 0, 0] give ranks [1, 2, 2, 2], not an arbitrary 2, 3, 4.
 def _ranks(values: np.ndarray) -> np.ndarray:
-    return np.argsort(np.argsort(-values, kind="stable"), kind="stable") + 1
+    return rankdata(-np.asarray(values), method="min").astype(int)
 
 
 def _clean(ax) -> None:
