@@ -104,3 +104,43 @@ class PreviewPage(tk.Frame):
         style.set_text(self.status, f"Not ready yet · {message}", "muted")
         self.button.configure(text=label, command=lambda: self.go_to(target))
         self.button.pack(side="left", padx=(16, 0))
+
+
+# Base for a step that shows results. Until its data is there it shows the step's PreviewPage;
+# once ready it shows its own content.
+class ResultPage(tk.Frame):
+    def __init__(self, parent, step: Step, go_to: Callable[[int], None], analysis) -> None:
+        super().__init__(parent, bg=style.PAGE)
+        self.step, self.analysis = step, analysis
+        self.preview = PreviewPage(self, step, go_to)
+        self.status = self.preview.status  # what the step is waiting for (also read by the tests)
+        self.content = style.page(self)
+        self.build(self.content)
+        self._shown = None  # the runs (or data) drawn last, so a redraw happens only when they change
+        self.preview.pack(fill="both", expand=True)
+
+    def build(self, content: tk.Frame) -> None:
+        raise NotImplementedError
+
+    def refresh(self) -> None:
+        raise NotImplementedError
+
+    @property
+    def showing_results(self) -> bool:
+        return self.content.winfo_manager() != ""
+
+    # Same signature as PreviewPage.update_state, so app.py treats both kinds of page alike.
+    def update_state(self, loaded: bool, has_run: bool) -> None:
+        ready = {NOTHING: True, LOADED: loaded, RUN: has_run}[self.step.needs]
+        if not ready:
+            self._shown = None
+            self.content.pack_forget()
+            self.preview.update_state(loaded, has_run)
+            self.preview.pack(fill="both", expand=True)
+            return
+        source = self.analysis.runs if self.step.needs == RUN else self.analysis.X
+        if self._shown is not source:
+            self.refresh()
+            self._shown = source
+        self.preview.pack_forget()
+        self.content.pack(fill="both", expand=True)

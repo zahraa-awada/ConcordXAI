@@ -17,13 +17,15 @@ from ttkbootstrap.dialogs import Messagebox
 from concordxai import __version__
 from concordxai.gui import style
 from concordxai.gui.load_tab import LoadTab
+from concordxai.gui.results_tab import ResultsTab
 from concordxai.session import Analysis
 from concordxai.gui.settings_tab import SettingsTab
-from concordxai.gui.steps import LOAD, LOADED, NAMES, RUN, SETTINGS, STEPS, PreviewPage
+from concordxai.gui.steps import LOAD, LOADED, NAMES, RUN, SETTINGS, STEPS, PreviewPage, ResultPage
 from concordxai.gui.style import Fonts
 
 TABS = NAMES  # "1 Load", "2 Settings", ...
 FIRST_RESULT_TAB = 2
+RESULTS = 2
 
 
 class App:
@@ -49,7 +51,13 @@ class App:
                                 on_next=lambda: self.select(SETTINGS))
         self.settings_tab = SettingsTab(container, self.analysis, on_finished=self.run_finished,
                                         on_running=self.running, go_to_load=lambda: self.select(LOAD))
-        self.previews = [PreviewPage(container, step, go_to=self.select) for step in STEPS[FIRST_RESULT_TAB:]]
+        # Steps that are built get their own page; the others still show their preview.
+        self.results_tab = ResultsTab(container, STEPS[RESULTS], go_to=self.select, analysis=self.analysis)
+        built: dict[int, ResultPage] = {RESULTS: self.results_tab}
+        self.previews: list[PreviewPage | ResultPage] = [
+            built.get(i) or PreviewPage(container, STEPS[i], go_to=self.select)
+            for i in range(FIRST_RESULT_TAB, len(STEPS))
+        ]
         self.pages: list[tk.Frame] = [self.load_tab, self.settings_tab, *self.previews]
         for p in self.pages:
             p.grid(row=0, column=0, sticky="nsew")
