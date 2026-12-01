@@ -17,7 +17,7 @@ from ttkbootstrap.dialogs import Messagebox
 from concordxai import __version__
 from concordxai.gui import style
 from concordxai.gui.load_tab import LoadTab
-from concordxai.gui.session import Analysis
+from concordxai.session import Analysis
 from concordxai.gui.settings_tab import SettingsTab
 from concordxai.gui.steps import LOAD, LOADED, NAMES, RUN, SETTINGS, STEPS, PreviewPage
 from concordxai.gui.style import Fonts

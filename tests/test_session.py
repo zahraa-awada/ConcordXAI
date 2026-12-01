@@ -2,7 +2,7 @@
 
 import pytest
 
-from concordxai.gui.session import Analysis, Cancelled, Settings
+from concordxai.session import Analysis, Cancelled, Settings
 
 
 @pytest.fixture

@@ -1,6 +1,7 @@
 #Loading models and data; exporting reports and reproducible scripts.
 
 from concordxai.io.export import (
+    correlated_pairs_table,
     export_agreement,
     export_explanations,
     export_figure,
@@ -9,6 +10,8 @@ from concordxai.io.export import (
     export_metadata,
     export_stability,
     export_table,
+    performance_table,
+    results_table
 )
 from concordxai.io.loading import (
     check_compatibility,
@@ -21,6 +24,9 @@ from concordxai.io.loading import (
 )
 
 __all__ = [
+    "correlated_pairs_table",
+    "results_table",
+    "performance_table",
     "export_agreement",
     "export_explanations",
     "export_figure",

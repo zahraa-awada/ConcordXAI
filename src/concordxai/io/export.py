@@ -23,7 +23,7 @@ from functools import partial
 from importlib.metadata import PackageNotFoundError, version
 from itertools import combinations
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
@@ -102,6 +102,35 @@ def global_importance_table(explanations: Sequence[Explanation]) -> pd.DataFrame
     table.insert(0, "seed", [e.seed for e in explanations])
     table.insert(0, "method", [e.method for e in explanations])
     return table
+
+
+# The main results table of the GUI: one row per feature, each method's mean global
+# importance over its runs (in the method's own unit) and its rank (1 = most important).
+# Sorted by the average rank, so features the methods agree are important come first.
+def results_table(runs_by_method: Mapping[str, Sequence[Explanation]]) -> pd.DataFrame:
+    if not runs_by_method or any(len(runs) == 0 for runs in runs_by_method.values()):
+        raise ValueError("Every method needs at least one run.")
+    all_runs = [run for runs in runs_by_method.values() for run in runs]
+    if len({tuple(e.feature_names) for e in all_runs}) != 1:
+        raise ValueError("All explanations must have the same features.")
+
+    table = pd.DataFrame({"feature": all_runs[0].feature_names})
+    for method, runs in runs_by_method.items():
+        values = np.mean([e.global_importance() for e in runs], axis=0)
+        table[method] = values
+        table[f"{method}_rank"] = pd.Series(values).rank(ascending=False, method="min").astype(int)
+    table["mean_rank"] = table[[f"{m}_rank" for m in runs_by_method]].mean(axis=1)
+    return table.sort_values("mean_rank", kind="stable").reset_index(drop=True)
+
+
+# Correlated feature pairs as a table.
+def correlated_pairs_table(pairs: Sequence[tuple[str, str, float]]) -> pd.DataFrame:
+    return pd.DataFrame(list(pairs), columns=["feature_a", "feature_b", "correlation"])
+
+
+# Model performance as a two-column table.
+def performance_table(performance: dict[str, float]) -> pd.DataFrame:
+    return pd.DataFrame({"measure": list(performance), "value": list(performance.values())})
 
 
 # Stability results as a table, one row per pair of methods.
