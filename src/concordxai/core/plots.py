@@ -234,7 +234,7 @@ def plot_rank_dots(runs_by_method: Mapping[str, Runs], top: int = 12) -> Figure:
     ax.set_yticks(range(len(order)), [names[j] for j in order])
     ax.invert_yaxis()
     ax.set_xlabel("Rank (1 = most important)")
-    ax.legend(frameon=False, loc="lower right")
+    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1))
     ax.set_title("Feature rank by method\n(long grey line = the methods disagree)")
     _clean(ax)
     return fig

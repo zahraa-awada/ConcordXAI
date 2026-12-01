@@ -144,3 +144,25 @@ def test_results_tab_after_run(app, files):
 
     results.table.sort("feature")
     assert [r[0] for r in results.table.rows()] == sorted(app.analysis.feature_names)
+
+
+# Agreement step: the rank plot, a heatmap for the chosen metric, and one table row per pair of methods.
+def test_agreement_tab_after_run(app, files):
+    load(app, files)
+    tab = app.settings_tab
+    for name, value in {"n_seeds": "2", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
+        tab.number_vars[name].set(value)
+    tab.start()
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith("Finished"))
+
+    agreement = app.agreement_tab
+    assert agreement.showing_results
+    assert len(agreement.table.rows()) == 4  # one row per global metric
+    assert list(agreement.table.columns)[1:] == ["SHAP – LIME", "SHAP – Permutation", "LIME – Permutation"]
+    assert agreement.ranks.figure is not None and agreement.heatmap.figure is not None
+    # Global level: only the four unsigned metrics, top-k ones labelled with k.
+    assert list(agreement.metric_box.cget("values")) == [
+        "Feature agreement (k = 2)", "Rank agreement (k = 2)", "Rank correlation", "Pairwise rank agreement"]
+    agreement.metric.set("Feature agreement (k = 2)")
+    agreement.draw_heatmap()
+    assert agreement.heatmap.figure.axes[0].get_title() == "Feature agreement"
