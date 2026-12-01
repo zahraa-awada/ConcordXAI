@@ -16,6 +16,7 @@ from ttkbootstrap.dialogs import Messagebox
 
 from concordxai import __version__
 from concordxai.gui import style
+from concordxai.gui.agreement_tab import AgreementTab
 from concordxai.gui.load_tab import LoadTab
 from concordxai.gui.results_tab import ResultsTab
 from concordxai.session import Analysis
@@ -25,7 +26,7 @@ from concordxai.gui.style import Fonts
 
 TABS = NAMES  # "1 Load", "2 Settings", ...
 FIRST_RESULT_TAB = 2
-RESULTS = 2
+RESULTS, AGREEMENT = 2, 3
 
 
 class App:
@@ -53,7 +54,8 @@ class App:
                                         on_running=self.running, go_to_load=lambda: self.select(LOAD))
         # Steps that are built get their own page; the others still show their preview.
         self.results_tab = ResultsTab(container, STEPS[RESULTS], go_to=self.select, analysis=self.analysis)
-        built: dict[int, ResultPage] = {RESULTS: self.results_tab}
+        self.agreement_tab = AgreementTab(container, STEPS[AGREEMENT], go_to=self.select, analysis=self.analysis)
+        built: dict[int, ResultPage] = {RESULTS: self.results_tab, AGREEMENT: self.agreement_tab}
         self.previews: list[PreviewPage | ResultPage] = [
             built.get(i) or PreviewPage(container, STEPS[i], go_to=self.select)
             for i in range(FIRST_RESULT_TAB, len(STEPS))

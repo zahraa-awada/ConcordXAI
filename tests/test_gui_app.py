@@ -15,15 +15,26 @@ from concordxai.gui.app import LOAD, SETTINGS, TABS, App  # noqa: E402
 DIAGNOSTICS, RESULTS = TABS.index("7 Diagnostics"), TABS.index("3 Results")
 
 
-@pytest.fixture
-def app():
+# ttkbootstrap allows only one main window per process, so all the tests share one window.
+@pytest.fixture(scope="module")
+def root():
     try:
-        root = ttk.Window(title="test", theme="bootstrap-light")
-    except tk.TclError:
-        pytest.skip("No screen available to open a window.")
-    root.withdraw()  # do not flash the window on screen
+        window = ttk.Window(title="test", theme="bootstrap-light")
+    except tk.TclError as e:
+        pytest.skip(f"No screen available to open a window: {e}")
+    window.withdraw()  # do not flash the window on screen
+    yield window
+    window.destroy()
+
+
+# A fresh App for every test, built inside the shared window after clearing the previous one.
+@pytest.fixture
+def app(root):
+    for child in root.winfo_children():
+        child.destroy()
     yield App(root)
-    root.destroy()
+    for child in root.winfo_children():
+        child.destroy()
 
 
 # Lets the window process its events until `done()` is true (the run happens in a background thread).
@@ -144,3 +155,25 @@ def test_results_tab_after_run(app, files):
 
     results.table.sort("feature")
     assert [r[0] for r in results.table.rows()] == sorted(app.analysis.feature_names)
+
+
+# Agreement step: the rank plot, a heatmap for the chosen metric, and one table row per pair of methods.
+def test_agreement_tab_after_run(app, files):
+    load(app, files)
+    tab = app.settings_tab
+    for name, value in {"n_seeds": "2", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
+        tab.number_vars[name].set(value)
+    tab.start()
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith("Finished"))
+
+    agreement = app.agreement_tab
+    assert agreement.showing_results
+    assert len(agreement.table.rows()) == 4  # one row per global metric
+    assert list(agreement.table.columns)[1:] == ["SHAP – LIME", "SHAP – Permutation", "LIME – Permutation"]
+    assert agreement.ranks.figure is not None and agreement.heatmap.figure is not None
+    # Global level: only the four unsigned metrics, top-k ones labelled with k.
+    assert list(agreement.metric_box.cget("values")) == [
+        "Feature agreement (k = 2)", "Rank agreement (k = 2)", "Rank correlation", "Pairwise rank agreement"]
+    agreement.metric.set("Feature agreement (k = 2)")
+    agreement.draw_heatmap()
+    assert agreement.heatmap.figure.axes[0].get_title() == "Feature agreement"
