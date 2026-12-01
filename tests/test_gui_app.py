@@ -109,7 +109,38 @@ def test_run_in_background_makes_result_steps_ready(app, files):
 
     assert not app.load_tab.locked
     assert all(app.tab_ready(i) for i in range(len(TABS)))
-    assert preview_text(app, RESULTS).startswith("✓ Ready")
+    assert app.results_tab.showing_results  # the Results step now shows real content
     assert tab.progress_text.cget("text").startswith("Finished")
     assert app.status.cget("text") == "Run finished · 2 methods × 2 seeds · 3 rows explained"
     assert set(app.analysis.runs) == {"lime", "permutation"}
+
+
+# After a run, the Results step shows one table row per feature and a plot; the views follow the method.
+def test_results_tab_after_run(app, files):
+    load(app, files)
+    tab = app.settings_tab
+    for name, value in {"n_seeds": "2", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
+        tab.number_vars[name].set(value)
+    tab.start()
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith("Finished"))
+
+    results = app.results_tab
+    app.select(RESULTS)
+    assert results.showing_results
+    assert len(results.table.rows()) == 4  # one row per feature
+    assert results.figure.figure is not None
+
+    results.method.set("SHAP")
+    results._method_changed()
+    assert list(results.view_box.cget("values")) == ["Bar chart", "SHAP summary (beeswarm)", "One explained row"]
+    results.view.set("One explained row")
+    results._view_changed()
+    assert results.row_controls.winfo_manager() == "pack"  # the row picker appears for this view
+
+    results.method.set("Permutation")
+    results._method_changed()
+    assert list(results.view_box.cget("values")) == ["Bar chart"]  # global method: bars only
+    assert results.view.get() == "Bar chart"
+
+    results.table.sort("feature")
+    assert [r[0] for r in results.table.rows()] == sorted(app.analysis.feature_names)

@@ -9,6 +9,11 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import font as tkfont
 
+import pandas as pd
+import ttkbootstrap as ttk
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.figure import Figure
+
 THEME = "bootstrap-light"
 
 # Colours
@@ -104,6 +109,77 @@ def info_table(parent, rows: dict[str, str]) -> tk.Frame:
             row=2 * i + 1, column=1, sticky="e", padx=(0, 10), pady=6)
     tk.Frame(frame, bg=BORDER, height=1).grid(row=2 * len(rows), column=0, columnspan=2, sticky="ew")
     return frame
+
+
+# Shows one Matplotlib Figure from core/plots.py; show() replaces it with another.
+# The frame does not grow to the figure's size: the figure is resized to fit the space it gets.
+class FigureView(tk.Frame):
+    def __init__(self, parent) -> None:
+        super().__init__(parent, bg=WHITE, highlightthickness=1, highlightbackground=BORDER)
+        self.pack_propagate(False)
+        self.canvas: FigureCanvasTkAgg | None = None
+
+    def show(self, fig: Figure) -> None:
+        if self.canvas is not None:
+            self.canvas.get_tk_widget().destroy()
+        self.canvas = FigureCanvasTkAgg(fig, master=self)
+        self.canvas.draw()
+        self.canvas.get_tk_widget().pack(fill="both", expand=True, padx=4, pady=4)
+
+    @property
+    def figure(self) -> Figure | None:
+        return self.canvas.figure if self.canvas is not None else None
+
+
+# A table (ttk.Treeview) filled from a DataFrame. Clicking a header sorts by that column
+# (click again to reverse). Numbers are rounded for display only; the DataFrame keeps full precision.
+class DataTable(tk.Frame):
+    def __init__(self, parent, height: int = 12) -> None:
+        super().__init__(parent, bg=_bg(parent))
+        self.tree = ttk.Treeview(self, show="headings", height=height)
+        down = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
+        across = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=down.set, xscrollcommand=across.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        down.grid(row=0, column=1, sticky="ns")
+        across.grid(row=1, column=0, sticky="ew")
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.data = pd.DataFrame()
+        self.sorted_by: tuple[str, bool] | None = None
+
+    # columns: {DataFrame column: header text}; only these columns are shown, in this order.
+    # widths: optional {DataFrame column: pixels}; by default text 170, numbers 80.
+    def show(self, data: pd.DataFrame, columns: dict[str, str], decimals: int = 4,
+             widths: dict[str, int] | None = None) -> None:
+        self.data, self.columns, self.decimals = data.reset_index(drop=True), columns, decimals
+        self.sorted_by = None
+        self.tree.configure(columns=list(columns))
+        for name, header in columns.items():
+            numeric = pd.api.types.is_numeric_dtype(data[name])
+            width = (widths or {}).get(name, 80 if numeric else 170)
+            self.tree.heading(name, text=header, command=lambda n=name: self.sort(n))
+            self.tree.column(name, anchor="e" if numeric else "w", width=width, minwidth=40,
+                             stretch=not numeric)
+        self._fill(self.data)
+
+    def sort(self, column: str) -> None:
+        ascending = not (self.sorted_by == (column, True))
+        self.sorted_by = (column, ascending)
+        self._fill(self.data.sort_values(column, ascending=ascending, kind="stable"))
+
+    def rows(self) -> list[tuple]:
+        return [tuple(self.tree.item(i, "values")) for i in self.tree.get_children()]
+
+    def _fill(self, data: pd.DataFrame) -> None:
+        self.tree.delete(*self.tree.get_children())
+        for _, row in data.iterrows():
+            self.tree.insert("", "end", values=[self._format(row[c]) for c in self.columns])
+
+    def _format(self, value) -> str:
+        if isinstance(value, float):
+            return f"{value:.{self.decimals}f}"
+        return str(value)
 
 
 def page(parent) -> tk.Frame:
