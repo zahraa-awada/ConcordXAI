@@ -354,7 +354,7 @@ def plot_noise_baseline(
         ax.set_title(f"{_name(a)} vs {_name(b)}: {verdict}\n(gap = {result.gap:+.2f})", fontsize=10)
         _clean(ax)
     axes[0].set_ylabel(metric_name)
-    axes[-1].legend(frameon=False, loc="lower right")
+    axes[-1].legend(frameon=False, loc="best")
     fig.suptitle(f"Agreement compared with seed noise ({level})")
     return fig
 
