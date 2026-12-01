@@ -15,15 +15,26 @@ from concordxai.gui.app import LOAD, SETTINGS, TABS, App  # noqa: E402
 DIAGNOSTICS, RESULTS = TABS.index("7 Diagnostics"), TABS.index("3 Results")
 
 
-@pytest.fixture
-def app():
+# ttkbootstrap allows only one main window per process, so all the tests share one window.
+@pytest.fixture(scope="module")
+def root():
     try:
-        root = ttk.Window(title="test", theme="bootstrap-light")
-    except tk.TclError:
-        pytest.skip("No screen available to open a window.")
-    root.withdraw()  # do not flash the window on screen
+        window = ttk.Window(title="test", theme="bootstrap-light")
+    except tk.TclError as e:
+        pytest.skip(f"No screen available to open a window: {e}")
+    window.withdraw()  # do not flash the window on screen
+    yield window
+    window.destroy()
+
+
+# A fresh App for every test, built inside the shared window after clearing the previous one.
+@pytest.fixture
+def app(root):
+    for child in root.winfo_children():
+        child.destroy()
     yield App(root)
-    root.destroy()
+    for child in root.winfo_children():
+        child.destroy()
 
 
 # Lets the window process its events until `done()` is true (the run happens in a background thread).
