@@ -32,7 +32,7 @@ class Cancelled(Exception):
 @dataclass
 class Settings:
     methods: list[str] = field(default_factory=lambda: list(METHODS))
-    n_seeds: int = 3          # runs per method, for the noise baseline
+    n_seeds: int = 5          # runs per method, for the noise baseline
     n_background: int = 50    # rows SHAP compares against
     n_explain: int = 25       # rows explained by SHAP and LIME
     k: int = 5                # top features used by the top-k agreement metrics

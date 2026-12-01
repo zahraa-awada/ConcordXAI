@@ -10,7 +10,7 @@ from typing import Callable
 import ttkbootstrap as ttk
 
 from concordxai.gui import style
-from concordxai.gui.session import Analysis
+from concordxai.session import Analysis
 from concordxai.gui.style import Fonts
 from concordxai.io.loading import guess_label_column, read_columns
 

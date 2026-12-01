@@ -83,8 +83,9 @@ def rank_correlation(a: np.ndarray, b: np.ndarray) -> float:
 
     if len(a) < 2:
         return 0.0
-
-    if np.all(a == a[0]) or np.all(b == b[0]):
+    
+    # Ranks use |values|, so check |values| for "all the same" (e.g. [1, -1, 1] or all zeros).
+    if np.all(np.abs(a) == abs(a[0])) or np.all(np.abs(b) == abs(b[0])):
         return 0.0
 
     correlation, _ = spearmanr(np.abs(a), np.abs(b))

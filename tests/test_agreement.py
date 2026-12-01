@@ -128,6 +128,12 @@ def test_rank_correlation_constant_values():
         explanation_a, explanation_b
     ) == pytest.approx(0.0)
 
+# Values whose sizes are all the same (only the signs differ, or all zeros after clipping)
+# also have no ranking, so the correlation is zero instead of NaN.
+@pytest.mark.parametrize("constant", [[1.0, -1.0, 1.0, -1.0], [0.0, 0.0, 0.0, 0.0]])
+def test_rank_correlation_constant_sizes(constant):
+    result = rank_correlation(np.array(constant), np.array([0.9, 0.6, 0.3, 0.1]))
+    assert result == pytest.approx(0.0)
 
 # Identical rankings should have full pairwise agreement.
 def test_pairwise_rank_agreement_identical():

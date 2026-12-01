@@ -33,4 +33,4 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=concordxai.core --cov-report=term-missing"
+addopts = "--cov=concordxai.core --cov=concordxai.session --cov-report=term-missing"

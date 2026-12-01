@@ -12,6 +12,9 @@ import pytest
 from concordxai.core.explanation import Explanation
 from concordxai.core.stability import NoiseComparison, Summary
 from concordxai.io.export import (
+    correlated_pairs_table,
+    results_table,
+    performance_table,
     agreement_table,
     environment_info,
     explanation_table,
@@ -227,3 +230,31 @@ def test_export_metadata(tmp_path):
     assert saved["input_files"]["model"]["name"] == "model.joblib"
     assert saved["input_files"]["model"]["sha256"] == file_hash(model_file)
     assert "created" in saved and "environment" in saved
+
+
+# One row per feature, a value and a rank per method, most important first.
+def test_results_table():
+    shap = [Explanation(method="shap", values=[[3.0, -1.0, 0.5]], feature_names=["a", "b", "c"], signed=True, seed=s)
+            for s in (0, 1)]
+    perm = [Explanation(method="permutation", values=[0.2, 0.5, 0.0], feature_names=["a", "b", "c"], signed=False)]
+    table = results_table({"shap": shap, "permutation": perm})
+    assert list(table.columns) == ["feature", "shap", "shap_rank", "permutation", "permutation_rank", "mean_rank"]
+    assert list(table["feature"]) == ["a", "b", "c"]  # mean ranks 1.5, 1.5, 3
+    assert list(table["shap_rank"]) == [1, 2, 3]
+    assert list(table["permutation_rank"]) == [2, 1, 3]
+
+
+# Methods explaining different features cannot share one table.
+def test_results_table_rejects_different_features():
+    a = Explanation(method="shap", values=[1.0, 2.0], feature_names=["x", "y"], signed=True)
+    b = Explanation(method="lime", values=[1.0, 2.0], feature_names=["x", "z"], signed=True)
+    with pytest.raises(ValueError):
+        results_table({"shap": [a], "lime": [b]})
+
+
+# The two diagnostics as tables the GUI can show.
+def test_diagnostics_tables():
+    pairs = correlated_pairs_table([("a", "b", 0.95), ("a", "c", -0.85)])
+    assert list(pairs.columns) == ["feature_a", "feature_b", "correlation"] and len(pairs) == 2
+    perf = performance_table({"accuracy": 0.9, "majority_baseline": 0.6})
+    assert list(perf["measure"]) == ["accuracy", "majority_baseline"]

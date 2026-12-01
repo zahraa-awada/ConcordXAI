@@ -15,7 +15,7 @@ from typing import Callable
 import ttkbootstrap as ttk
 
 from concordxai.gui import style
-from concordxai.gui.session import METHODS, Analysis, Cancelled, Settings
+from concordxai.session import METHODS, Analysis, Cancelled, Settings
 from concordxai.gui.style import Fonts
 
 METHOD_LABELS = {"shap": "SHAP (Kernel)", "lime": "LIME", "permutation": "Permutation importance"}
