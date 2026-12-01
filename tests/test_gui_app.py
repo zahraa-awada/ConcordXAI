@@ -177,3 +177,24 @@ def test_agreement_tab_after_run(app, files):
     agreement.metric.set("Feature agreement (k = 2)")
     agreement.draw_heatmap()
     assert agreement.heatmap.figure.axes[0].get_title() == "Feature agreement"
+
+
+# Noise step: one panel and one table row per pair; a verdict sentence per pair; Local = SHAP vs LIME only.
+def test_noise_tab_after_run(app, files):
+    load(app, files)
+    tab = app.settings_tab
+    for name, value in {"n_seeds": "3", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
+        tab.number_vars[name].set(value)
+    tab.start()
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith("Finished"))
+
+    noise = app.noise_tab
+    assert noise.showing_results
+    assert len(noise.table.rows()) == 3 and len(noise.figure.figure.axes) == 3
+    assert len(noise.verdicts.winfo_children()) == 3
+    assert all(row[-1] in ("Beyond noise", "Within noise") for row in noise.table.rows())
+
+    noise.level.set("Local (row by row, SHAP vs LIME)")
+    noise._level_changed()
+    assert len(noise.table.rows()) == 1 and len(noise.figure.figure.axes) == 1
+    assert len(noise.metric_box.cget("values")) == 6  # all six metrics at the local level

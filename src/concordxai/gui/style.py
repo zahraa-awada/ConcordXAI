@@ -155,12 +155,13 @@ class DataTable(tk.Frame):
         self.data, self.columns, self.decimals = data.reset_index(drop=True), columns, decimals
         self.sorted_by = None
         self.tree.configure(columns=list(columns))
-        for name, header in columns.items():
+        for i, (name, header) in enumerate(columns.items()):
             numeric = pd.api.types.is_numeric_dtype(data[name])
             width = (widths or {}).get(name, 80 if numeric else 170)
+            # Numbers align right; the first column (the names) on the left; other text is centred.
+            anchor = "e" if numeric else ("w" if i == 0 else "center")
             self.tree.heading(name, text=header, command=lambda n=name: self.sort(n))
-            self.tree.column(name, anchor="e" if numeric else "w", width=width, minwidth=40,
-                             stretch=not numeric)
+            self.tree.column(name, anchor=anchor, width=width, minwidth=40, stretch=i == 0)
         self._fill(self.data)
 
     def sort(self, column: str) -> None:
