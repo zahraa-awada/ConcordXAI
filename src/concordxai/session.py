@@ -6,6 +6,7 @@ The tabs read from one Analysis object; only the Load and Settings tabs change i
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -24,9 +25,29 @@ METHOD_NAMES = {"shap": "SHAP", "lime": "LIME", "permutation": "Permutation"}
 Progress = Callable[[int, int, str], None]
 
 
+# Seconds left, from how long the finished runs took. A method not started yet is assumed to take as
+# long as the average finished run (SHAP, the slowest, runs first, so this errs on the long side).
+def remaining_seconds(durations: dict[str, list[float]], remaining: dict[str, int]) -> float | None:
+    finished = [d for ds in durations.values() for d in ds]
+    if not finished:
+        return None
+    overall = sum(finished) / len(finished)
+    return sum(n * (sum(durations[m]) / len(durations[m]) if durations.get(m) else overall)
+               for m, n in remaining.items())
+
+
+# "about 40 s left", "about 3 min left", "about 1 h 5 min left".
+def format_remaining(seconds: float) -> str:
+    if seconds < 60:
+        return f"about {max(5, round(seconds / 5) * 5)} s left"
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return f"about {minutes} min left"
+    return f"about {minutes // 60} h {minutes % 60} min left"
+
+
 class Cancelled(Exception):
     """The user pressed Cancel during a run."""
-
 
 # Everything chosen on the Settings tab.
 @dataclass
@@ -145,14 +166,22 @@ class Analysis:
         total = len(settings.methods) * settings.n_seeds
         done = 0
         runs: dict[str, list[Explanation]] = {}
+        durations: dict[str, list[float]] = {m: [] for m in settings.methods}  # seconds per finished run
         for m in settings.methods:
             runs[m] = []
             for seed in range(settings.n_seeds):
                 if cancelled():
                     raise Cancelled
                 if progress:
-                    progress(done, total, f"Running {METHOD_NAMES[m]} — seed {seed + 1} of {settings.n_seeds}")
+                    text = f"Running {METHOD_NAMES[m]} — seed {seed + 1} of {settings.n_seeds}"
+                    left = remaining_seconds(durations, {k: settings.n_seeds - len(runs.get(k, []))
+                                                         for k in settings.methods})
+                    if left is not None:  # known after the first run
+                        text += f" · {format_remaining(left)}"
+                    progress(done, total, text)
+                start = time.perf_counter()
                 runs[m].append(explainers[m](seed))
+                durations[m].append(time.perf_counter() - start)
                 done += 1
         if progress:
             progress(total, total, "Finished")

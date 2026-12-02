@@ -32,14 +32,14 @@ LEVELS = {GLOBAL: "global", LOCAL: "local"}
 class NoiseTab(ResultPage):
     def build(self, content: tk.Frame) -> None:
         content.columnconfigure(0, weight=1)
-        content.rowconfigure(2, weight=1)
+        content.rowconfigure(2, weight=1, minsize=300)  # the plot keeps a readable height on small screens
 
         top = style.page(content)
         top.grid(row=0, column=0, sticky="ew", padx=32, pady=(28, 12))
         style.heading(top, self.step.title).pack(anchor="w")
-        style.hint(top, "Each method is compared with itself across seeds (its noise) and with the other "
-                        "method. Below the dashed line = they disagree more than seed noise can explain.",
-                   wrap=1100).pack(anchor="w", pady=(4, 0))
+        style.auto_wrap(style.hint(top, "Each method is compared with itself across seeds (its noise) and with "
+                                        "the other method. Below the dashed line = they disagree more than seed "
+                                        "noise can explain.")).pack(anchor="w", fill="x", pady=(4, 0))
 
         controls = style.page(content)
         controls.grid(row=1, column=0, sticky="ew", padx=32, pady=(0, 8))
@@ -121,18 +121,21 @@ class NoiseTab(ResultPage):
             "floor": r.noise_floor, "gap": r.gap,
             "verdict": "Beyond noise" if r.beyond_noise else "Within noise",
         } for r in self.results]
-        columns = {"pair": "Pair", "self_a": "Self A (mean)", "self_b": "Self B (mean)",
-                   "cross": "Cross (mean)", "floor": "Noise floor", "gap": "Gap", "verdict": "Verdict"}
+        # Self A / Self B / Cross are means over the pairs of runs.
+        columns = {"pair": "Pair", "self_a": "Self A", "self_b": "Self B", "cross": "Cross",
+                   "floor": "Noise floor", "gap": "Gap", "verdict": "Verdict"}
         self.table.show(pd.DataFrame(rows), columns, decimals=2,
-                        widths={"pair": 190, "verdict": 120, **{c: 105 for c in columns if c not in ("pair", "verdict")}})
+                        widths={"pair": 170, "verdict": 120, "floor": 95, **{c: 70 for c in ("self_a", "self_b",
+                                                                                     "cross", "gap")}})
 
     # One plain sentence per pair, coloured by the verdict.
     def _fill_verdicts(self, metric_name: str) -> None:
         for child in self.verdicts.winfo_children():
             child.destroy()
         for r in self.results:
-            style.text(self.verdicts, verdict_sentence(r, metric_name),
-                       state="danger" if r.beyond_noise else "success", wrap=1100).pack(anchor="w", pady=2)
+            style.auto_wrap(style.text(self.verdicts, verdict_sentence(r, metric_name),
+                                       state="danger" if r.beyond_noise else "success")).pack(
+                anchor="w", fill="x", pady=2)
 
 
 # e.g. "SHAP – Permutation: real disagreement. They agree 0.39, below the noise floor of 0.50 ..."

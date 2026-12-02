@@ -85,6 +85,13 @@ def text(parent, value: str = "", state: str = "normal", font=None, wrap: int = 
                     anchor="w", justify="left", wraplength=wrap)
 
 
+# Makes a label wrap its text to the width it is given, so long sentences never run off the window
+# (the space available changes with the window size and with Windows display scaling).
+def auto_wrap(label: tk.Label, margin: int = 8) -> tk.Label:
+    label.bind("<Configure>", lambda e: label.configure(wraplength=max(200, e.width - margin)), add="+")
+    return label
+
+
 def set_text(label: tk.Label, value: str, state: str = "normal") -> None:
     label.configure(text=value, fg=STATE_COLOURS[state])
 
