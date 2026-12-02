@@ -124,7 +124,8 @@ def test_run_in_background_makes_result_steps_ready(app, files):
     wait_until(app, lambda: tab.progress_text.cget("text").startswith(FINISHED))
 
     assert not app.load_tab.locked
-    assert all(app.tab_ready(i) for i in range(len(TABS)))
+    not_ready = [TABS[i] for i in range(len(TABS)) if not app.tab_ready(i)]
+    assert not_ready == [], f"steps not ready after the run: {not_ready} (loaded={app.analysis.loaded})"
     assert app.results_tab.showing_results  # the Results step now shows real content
     assert tab.progress_text.cget("text").startswith("Finished")
     assert app.status.cget("text") == "Run finished · 2 methods × 2 seeds · 3 rows explained"
@@ -270,9 +271,18 @@ def test_export_tab_saves_files(app, files, tmp_path):
     assert not (tmp_path / "out" / "figures").exists()  # unticked, so not written
 
 
-# The Help menu has the three entries
+# The Help menu belongs to its button (Tk opens it only then) and has the three entries; there is no File menu.
 def test_help_menu(app):
     menu = app.help_menu
     labels = [menu.entrycget(i, "label") for i in range(menu.index("end") + 1) if menu.type(i) == "command"]
     assert labels == ["How to use ConcordXAI", "What the metrics mean", "About ConcordXAI"]
     assert str(menu).startswith(str(menu.master))  # the menu is a child of the Help button
+
+
+# Writing an input again with the same value (Tk can do this) keeps the check; a real change undoes it.
+def test_same_value_keeps_the_check(app, files):
+    load(app, files)
+    app.load_tab.test_path.set(app.load_tab.test_path.get())  # same value again
+    assert app.analysis.loaded
+    app.load_tab.train_path.set(str(files / "train.csv"))     # a real change
+    assert not app.analysis.loaded
