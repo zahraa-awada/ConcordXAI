@@ -17,7 +17,10 @@ from ttkbootstrap.dialogs import Messagebox
 from concordxai import __version__
 from concordxai.gui import style
 from concordxai.gui.agreement_tab import AgreementTab
+from concordxai.gui.diagnostics_tab import DiagnosticsTab
+from concordxai.gui.export_tab import ExportTab
 from concordxai.gui.load_tab import LoadTab
+from concordxai.gui.local_tab import LocalTab
 from concordxai.gui.noise_tab import NoiseTab
 from concordxai.gui.results_tab import ResultsTab
 from concordxai.session import Analysis
@@ -27,7 +30,7 @@ from concordxai.gui.style import Fonts
 
 TABS = NAMES  # "1 Load", "2 Settings", ...
 FIRST_RESULT_TAB = 2
-RESULTS, AGREEMENT, NOISE = 2, 3, 4
+RESULTS, AGREEMENT, NOISE, LOCAL, DIAGNOSTICS, EXPORT = 2, 3, 4, 5, 6, 7
 
 
 class App:
@@ -57,8 +60,12 @@ class App:
         self.results_tab = ResultsTab(container, STEPS[RESULTS], go_to=self.select, analysis=self.analysis)
         self.agreement_tab = AgreementTab(container, STEPS[AGREEMENT], go_to=self.select, analysis=self.analysis)
         self.noise_tab = NoiseTab(container, STEPS[NOISE], go_to=self.select, analysis=self.analysis)
+        self.local_tab = LocalTab(container, STEPS[LOCAL], go_to=self.select, analysis=self.analysis)
+        self.diagnostics_tab = DiagnosticsTab(container, STEPS[DIAGNOSTICS], go_to=self.select, analysis=self.analysis)
+        self.export_tab = ExportTab(container, STEPS[EXPORT], go_to=self.select, analysis=self.analysis)
         built: dict[int, ResultPage] = {RESULTS: self.results_tab, AGREEMENT: self.agreement_tab,
-                                        NOISE: self.noise_tab}
+                                        NOISE: self.noise_tab, LOCAL: self.local_tab,
+                                        DIAGNOSTICS: self.diagnostics_tab, EXPORT: self.export_tab}
         self.previews: list[PreviewPage | ResultPage] = [
             built.get(i) or PreviewPage(container, STEPS[i], go_to=self.select)
             for i in range(FIRST_RESULT_TAB, len(STEPS))

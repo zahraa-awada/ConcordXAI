@@ -47,6 +47,11 @@ def wait_until(app, done, timeout=60):
         time.sleep(0.05)
 
 
+# Shown only once the run is fully done and every step has been updated. (The progress bar's own
+# "Finished" appears a moment earlier, before the results reach the window.)
+FINISHED = "Finished ·"
+
+
 def load(app, files):
     app.load_tab.model_path.set(str(files / "model.joblib"))
     app.load_tab.test_path.set(str(files / "data.csv"))
@@ -116,7 +121,7 @@ def test_run_in_background_makes_result_steps_ready(app, files):
 
     tab.start()
     assert app.load_tab.locked  # Load can be seen but not changed while running
-    wait_until(app, lambda: tab.progress_text.cget("text").startswith("Finished"))
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith(FINISHED))
 
     assert not app.load_tab.locked
     assert all(app.tab_ready(i) for i in range(len(TABS)))
@@ -133,7 +138,7 @@ def test_results_tab_after_run(app, files):
     for name, value in {"n_seeds": "2", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
         tab.number_vars[name].set(value)
     tab.start()
-    wait_until(app, lambda: tab.progress_text.cget("text").startswith("Finished"))
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith(FINISHED))
 
     results = app.results_tab
     app.select(RESULTS)
@@ -164,7 +169,7 @@ def test_agreement_tab_after_run(app, files):
     for name, value in {"n_seeds": "2", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
         tab.number_vars[name].set(value)
     tab.start()
-    wait_until(app, lambda: tab.progress_text.cget("text").startswith("Finished"))
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith(FINISHED))
 
     agreement = app.agreement_tab
     assert agreement.showing_results
@@ -186,7 +191,7 @@ def test_noise_tab_after_run(app, files):
     for name, value in {"n_seeds": "3", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
         tab.number_vars[name].set(value)
     tab.start()
-    wait_until(app, lambda: tab.progress_text.cget("text").startswith("Finished"))
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith(FINISHED))
 
     noise = app.noise_tab
     assert noise.showing_results
@@ -198,3 +203,68 @@ def test_noise_tab_after_run(app, files):
     noise._level_changed()
     assert len(noise.table.rows()) == 1 and len(noise.figure.figure.axes) == 1
     assert len(noise.metric_box.cget("values")) == 6  # all six metrics at the local level
+
+
+# Local step: six numbers per row, the row plot and the spread plot; moving between rows works.
+def test_local_tab_after_run(app, files):
+    load(app, files)
+    tab = app.settings_tab
+    for name, value in {"n_seeds": "2", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
+        tab.number_vars[name].set(value)
+    tab.start()
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith(FINISHED))
+
+    local = app.local_tab
+    assert local.showing_results and local.available
+    assert all(label.cget("text") for label in local.metric_values.values())  # six numbers filled in
+    assert local.row_figure.figure is not None and local.spread_figure.figure is not None
+    assert local.prediction.cget("text").startswith("Predicted probability of class 1")
+    local.step_row(1)
+    assert local.row_index == 1
+    local.step_row(-5)  # cannot go before the first row
+    assert local.row_index == 1
+
+
+# Without SHAP the step explains why it has nothing to show.
+def test_local_tab_needs_shap_and_lime(app, files):
+    load(app, files)
+    tab = app.settings_tab
+    tab.method_vars["shap"].set(False)
+    for name, value in {"n_seeds": "2", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
+        tab.number_vars[name].set(value)
+    tab.start()
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith(FINISHED))
+    assert not app.local_tab.available
+    assert "needs both SHAP and LIME" in app.local_tab.missing.cget("text")
+
+
+# Diagnostics step: ready right after Check (no run needed); finds the correlated pair in the tiny data.
+def test_diagnostics_tab_after_check(app, files):
+    load(app, files)
+    diagnostics = app.diagnostics_tab
+    assert diagnostics.showing_results
+    rows = diagnostics.pairs.rows()
+    assert len(rows) == 1 and {rows[0][0], rows[0][1]} == {"income", "income_copy"}
+    assert len(diagnostics.performance.rows()) == 4
+    diagnostics.threshold.set("abc")
+    diagnostics.draw_pairs()
+    assert "must be a number" in diagnostics.pairs_note.cget("text")
+
+
+# Export step: saves the chosen outputs into the folder and says so.
+def test_export_tab_saves_files(app, files, tmp_path):
+    load(app, files)
+    tab = app.settings_tab
+    for name, value in {"n_seeds": "2", "n_explain": "3", "k": "2", "n_repeats": "2"}.items():
+        tab.number_vars[name].set(value)
+    tab.start()
+    wait_until(app, lambda: tab.progress_text.cget("text").startswith(FINISHED))
+
+    export = app.export_tab
+    assert export.showing_results
+    export.folder.set(str(tmp_path / "out"))
+    export.choices["figures"].set(False)
+    export.export()
+    assert export.status.cget("text").startswith("✓ Saved")
+    assert (tmp_path / "out" / "report.pdf").exists() and (tmp_path / "out" / "results.csv").exists()
+    assert not (tmp_path / "out" / "figures").exists()  # unticked, so not written

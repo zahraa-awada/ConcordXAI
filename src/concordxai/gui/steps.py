@@ -107,7 +107,8 @@ class PreviewPage(tk.Frame):
 
 
 # Base for a step that shows results. Until its data is there it shows the step's PreviewPage;
-# once ready it shows its own content.
+# once ready it shows its own content. Subclasses build the content in `build()` and redraw it
+# in `refresh()`, which is called only when a new run (or new data) arrives.
 class ResultPage(tk.Frame):
     def __init__(self, parent, step: Step, go_to: Callable[[int], None], analysis) -> None:
         super().__init__(parent, bg=style.PAGE)
