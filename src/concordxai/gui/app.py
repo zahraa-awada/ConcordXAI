@@ -33,6 +33,38 @@ FIRST_RESULT_TAB = 2
 RESULTS, AGREEMENT, NOISE, LOCAL, DIAGNOSTICS, EXPORT = 2, 3, 4, 5, 6, 7
 
 
+# Texts of the Help menu: (window title, text).
+HOW_TO = ("How to use ConcordXAI", """\
+1 Load — choose your trained scikit-learn model (.joblib / .pkl), a test CSV with the labels and, \
+optionally, the training CSV. Pick the label column and press Check.
+2 Settings — choose the methods and settings, then Run. The window stays usable while it runs.
+3 Results — what each method says on its own.
+4 Agreement — how far the methods agree on the ranking of the features.
+5 Noise — whether that disagreement is bigger than each method's own seed-to-seed noise.
+6 Local — SHAP vs LIME for one explained row at a time.
+7 Diagnostics — correlated features and model performance (available right after Check).
+8 Export — save a PDF report, CSV tables, figures and metadata.""")
+
+METRICS_HELP = ("What the metrics mean", """\
+All metrics go from 0 (no agreement) to 1 (full agreement); rank correlation goes from -1 to 1.
+k = the number of top features compared (set on 2 Settings).
+
+Feature agreement — share of the top-k features that both methods pick.
+Rank agreement — share of the top-k positions where both methods put the same feature.
+Sign agreement — share of the top-k features picked by both with the same sign (rows only).
+Signed rank agreement — same position and same sign (rows only).
+Rank correlation — Spearman correlation between the ranks of all features.
+Pairwise rank agreement — share of feature pairs that both methods order the same way.
+
+Noise floor — mean - 2 x std of the noisier method's agreement with itself across seeds. \
+Agreement between two methods below it is disagreement beyond seed noise.""")
+
+
+def about() -> tuple[str, str]:
+    return ("About ConcordXAI", f"ConcordXAI {__version__}\n\nMeasures how much SHAP, LIME and permutation "
+            "importance agree when they explain the same model, and whether their disagreement is bigger "
+            "than seed noise.")
+
 class App:
     def __init__(self, root: ttk.Window) -> None:
         self.root = root
@@ -87,21 +119,20 @@ class App:
         tk.Label(bar, text="Do SHAP, LIME and permutation importance agree?", font=Fonts.body, fg="#9CA3AF",
                  bg=style.HEADER).pack(side="left")
 
-        help_menu = tk.Menu(bar, tearoff=False)
-        help_menu.add_command(label="About ConcordXAI", command=self._about)
-        file_menu = tk.Menu(bar, tearoff=False)
-        file_menu.add_command(label="Quit", command=self.root.destroy)
-        for name, menu in [("Help", help_menu), ("File", file_menu)]:
-            button = tk.Menubutton(bar, text=name, menu=menu, font=Fonts.body, fg=style.WHITE, bg=style.HEADER,
-                                   activebackground="#374151", activeforeground=style.WHITE, relief="flat",
-                                   padx=12, pady=6, cursor="hand2")
-            button.pack(side="right", padx=(0, 8) if name == "File" else (0, 16))
+        # Tk only opens a menu that is a child of its menubutton, so the button is made first.
+        button = tk.Menubutton(bar, text="Help", font=Fonts.body, fg=style.WHITE, bg=style.HEADER,
+                               activebackground="#374151", activeforeground=style.WHITE, relief="flat",
+                               padx=12, pady=6, cursor="hand2")
+        self.help_menu = tk.Menu(button, tearoff=False)
+        self.help_menu.add_command(label="How to use ConcordXAI", command=lambda: self._show(*HOW_TO))
+        self.help_menu.add_command(label="What the metrics mean", command=lambda: self._show(*METRICS_HELP))
+        self.help_menu.add_separator()
+        self.help_menu.add_command(label="About ConcordXAI", command=lambda: self._show(*about()))
+        button.configure(menu=self.help_menu)
+        button.pack(side="right", padx=(0, 16))
 
-    def _about(self) -> None:
-        Messagebox.show_info(
-            f"ConcordXAI {__version__}\n\nMeasures how much SHAP, LIME and permutation importance agree "
-            "when they explain the same model, and whether their disagreement is bigger than seed noise.",
-            "About", parent=self.root)
+    def _show(self, title: str, text: str) -> None:
+        Messagebox.show_info(text, title, parent=self.root)
 
     def _status_bar(self) -> None:
         bar = tk.Frame(self.root, bg=style.STATUS_BG)

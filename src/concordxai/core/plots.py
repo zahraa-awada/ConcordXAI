@@ -350,7 +350,7 @@ def plot_noise_baseline(
                        alpha=0.8, zorder=3)
         ax.axhline(result.noise_floor, ls="--", color="crimson", lw=1, label="Noise floor")
         ax.set_xticks([1, 2, 3], [f"{_name(a)}\nvs itself", f"{_name(b)}\nvs itself",
-                                  f"{_name(a)}\nvs {_name(b)}"])
+                                  f"{_name(a)}\nvs {_name(b)}"], fontsize=8)
         verdict = "beyond noise" if result.beyond_noise else "within noise"
         ax.set_title(f"{_name(a)} vs {_name(b)}: {verdict}\n(gap = {result.gap:+.2f})", fontsize=10)
         _clean(ax)

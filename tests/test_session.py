@@ -2,7 +2,7 @@
 
 import pytest
 
-from concordxai.session import Analysis, Cancelled, Settings
+from concordxai.session import Analysis, Cancelled, Settings, format_remaining, remaining_seconds
 
 
 @pytest.fixture
@@ -87,3 +87,28 @@ def test_new_load_clears_results(loaded, files):
     loaded.run(Settings(methods=["lime", "permutation"], n_seeds=2, n_explain=2, k=2, n_repeats=2))
     loaded.load(files / "model.joblib", files / "data.csv", "label")
     assert not loaded.has_results
+
+
+# Time left: finished runs of a method set its pace; a method not started yet uses the overall average.
+def test_remaining_seconds():
+    assert remaining_seconds({"shap": [], "lime": []}, {"shap": 5, "lime": 5}) is None  # nothing timed yet
+    durations = {"shap": [10.0, 20.0], "lime": [], "permutation": []}
+    # shap: 3 left x 15 s; lime and permutation: 5 left each x 15 s (the average so far)
+    assert remaining_seconds(durations, {"shap": 3, "lime": 5, "permutation": 5}) == 3 * 15 + 10 * 15
+
+
+def test_format_remaining():
+    assert format_remaining(3) == "about 5 s left"
+    assert format_remaining(42) == "about 40 s left"
+    assert format_remaining(150) == "about 2 min left"
+    assert format_remaining(3900) == "about 1 h 5 min left"
+
+
+# The progress text gets a time estimate once the first run is done.
+def test_progress_shows_time_left(loaded):
+    texts = []
+    loaded.run(Settings(n_seeds=2, n_explain=3, k=2, n_repeats=2),
+               progress=lambda done, total, text: texts.append(text))
+    assert "left" not in texts[0]
+    assert all("left" in t for t in texts[1:-1])
+    assert texts[-1] == "Finished"

@@ -268,3 +268,11 @@ def test_export_tab_saves_files(app, files, tmp_path):
     assert export.status.cget("text").startswith("✓ Saved")
     assert (tmp_path / "out" / "report.pdf").exists() and (tmp_path / "out" / "results.csv").exists()
     assert not (tmp_path / "out" / "figures").exists()  # unticked, so not written
+
+
+# The Help menu has the three entries
+def test_help_menu(app):
+    menu = app.help_menu
+    labels = [menu.entrycget(i, "label") for i in range(menu.index("end") + 1) if menu.type(i) == "command"]
+    assert labels == ["How to use ConcordXAI", "What the metrics mean", "About ConcordXAI"]
+    assert str(menu).startswith(str(menu.master))  # the menu is a child of the Help button
