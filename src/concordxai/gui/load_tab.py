@@ -115,8 +115,16 @@ class LoadTab(tk.Frame):
         self.label_box.configure(values=columns)
         self.label.set(guess_label_column(columns) if columns else "")
 
-    # Any change after a check makes the check out of date.
+    # The four inputs as they are now, to compare with the ones that passed the check.
+    def _current_inputs(self) -> tuple[str, str, str, str]:
+        return (self.model_path.get().strip(), self.test_path.get().strip(), self.train_path.get().strip(),
+                self.label.get())
+
+    # Any real change after a check makes the check out of date. A variable written again with the
+    # same value (Tk can do this, e.g. when widgets are unlocked after a run) changes nothing.
     def _inputs_changed(self) -> None:
+        if self._current_inputs() == getattr(self, "checked_inputs", None):
+            return
         if str(self.next_button.cget("state")) != "disabled":
             self.next_button.configure(state="disabled")
             self._clear_result()
@@ -137,6 +145,7 @@ class LoadTab(tk.Frame):
         except ERRORS as e:
             self._show_error(str(e))
             return
+        self.checked_inputs = self._current_inputs()
         self._show_summary()
         self.next_button.configure(state="normal")
         self.on_loaded()
