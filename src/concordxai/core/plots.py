@@ -19,6 +19,7 @@ from typing import Callable, Mapping, Sequence
 import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
+from matplotlib.ticker import MaxNLocator
 from scipy.stats import rankdata
 
 from concordxai.core.explanation import Explanation
@@ -234,7 +235,7 @@ def plot_rank_dots(runs_by_method: Mapping[str, Runs], top: int = 12) -> Figure:
     ax.set_yticks(range(len(order)), [names[j] for j in order])
     ax.invert_yaxis()
     ax.set_xlabel("Rank (1 = most important)")
-    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1))
+    ax.legend(frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1))  # outside, so it never hides a dot
     ax.set_title("Feature rank by method\n(long grey line = the methods disagree)")
     _clean(ax)
     return fig
@@ -383,6 +384,7 @@ def plot_local_agreement(
         ax.legend(frameon=False, loc="upper left")
     ax.set_xlabel(f"{metric_name} between {_name(exp_a.method)} and {_name(exp_b.method)}")
     ax.set_ylabel("Number of explained rows")
+    ax.yaxis.set_major_locator(MaxNLocator(integer=True))  # counts are whole numbers
     ax.set_title("Agreement across explained rows")
     _clean(ax)
     return fig
