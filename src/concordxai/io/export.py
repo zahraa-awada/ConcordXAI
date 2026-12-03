@@ -55,11 +55,33 @@ ALL_FEATURE_METRICS = {
 # only repeat feature_agreement and rank_agreement; they are used at the local level only.
 SIGN_METRICS = {"sign_agreement", "signed_rank_agreement"}
 
+# Names shown to the user for each metric (GUI, PDF report).
+METRIC_NAMES = {
+    "feature_agreement": "Feature agreement",
+    "rank_agreement": "Rank agreement",
+    "sign_agreement": "Sign agreement",
+    "signed_rank_agreement": "Signed rank agreement",
+    "rank_correlation": "Rank correlation",
+    "pairwise_rank_agreement": "Pairwise rank agreement",
+}
+
 
 # Names of the metrics that make sense at a level: all six for local, the four without signs for global.
 def metrics_for(level: str) -> list[str]:
     names = list(TOP_K_METRICS) + list(ALL_FEATURE_METRICS)
     return names if level == "local" else [m for m in names if m not in SIGN_METRICS]
+
+
+# The metric as a function of two value vectors (top-k metrics get their k).
+def metric_function(name: str, k: int):
+    if name in TOP_K_METRICS:
+        return partial(TOP_K_METRICS[name], k=k)
+    return ALL_FEATURE_METRICS[name]
+
+
+# "Feature agreement (k = 5)", "Rank correlation".
+def metric_label(name: str, k: int) -> str:
+    return f"{METRIC_NAMES[name]} (k = {k})" if name in TOP_K_METRICS else METRIC_NAMES[name]
 
 # Packages whose versions change the results, recorded in the metadata.
 PACKAGES = ["concordxai", "numpy", "pandas", "scipy", "scikit-learn", "shap", "lime"]
@@ -175,8 +197,7 @@ def agreement_table(explanations: Sequence[Explanation], k: int = 5, level: str 
             continue
         row = {"method_a": a.method, "method_b": b.method, "level": level, "k": k}
         for name in metrics_for(level):
-            metric = partial(TOP_K_METRICS[name], k=k) if name in TOP_K_METRICS else ALL_FEATURE_METRICS[name]
-            row[name] = compare(a, b, metric, level)
+            row[name] = compare(a, b, metric_function(name, k), level)
         rows.append(row)
 
     if not rows:

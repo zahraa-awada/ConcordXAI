@@ -1,17 +1,20 @@
 """Saving a finished analysis: the PDF report, the CSV tables, the figures and the metadata.
 
-Used by the Export step of the GUI, and usable from Python or the CLI:
+Used by the Export step of the GUI, and usable from Python:
 
-    from concordxai.report import export_all
-    export_all(analysis, "results/")          # analysis = a session.Analysis after run()
+    from concordxai.report import export_all, ExportView
+    export_all(analysis, "results/")                                   # analysis = a session.Analysis after run()
+    export_all(analysis, "results/", view=ExportView(noise_metric="feature_agreement", noise_level="local"))
 
-The PDF report has a summary page (inputs, settings, model performance, verdicts), the main
-tables, and one page per figure. Everything is built from the same functions as the GUI.
+The CSV tables hold every metric at every level, so nothing is lost.
+The figures and the PDF follow `view`: the metric, level and threshold chosen in the GUI steps
+(the GUI passes what it is showing when Export is pressed; the defaults are the GUI's defaults).
 """
 
 from __future__ import annotations
 
 import textwrap
+from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
 
@@ -21,15 +24,14 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 
 from concordxai import __version__
-from concordxai.core.agreement import rank_correlation
 from concordxai.core.diagnostics import correlated_pairs
 from concordxai.core.explanation import Explanation
 from concordxai.core.plots import (
     plot_agreement_heatmap,
-    plot_importance_comparison,
+    plot_importance,
     plot_local_agreement,
     plot_noise_baseline,
-    plot_rank_heatmap,
+    plot_rank_dots,
     plot_shap_beeswarm,
 )
 from concordxai.core.stability import NoiseComparison, noise_baseline
@@ -41,19 +43,51 @@ from concordxai.io.export import (
     export_figure,
     export_global_importance,
     export_metadata,
-    export_stability,
     export_table,
+    metric_function,
+    metric_label,
+    metrics_for,
     performance_table,
     results_table,
+    stability_table,
 )
 
 METHOD_NAMES = {"shap": "SHAP", "lime": "LIME", "permutation": "Permutation"}
 A4 = (8.27, 11.69)  # inches
+TOP = 10  # features shown in the importance plots, as in the Results step
 
 
-def _check(analysis) -> None:
+# What the GUI steps are showing; the figures and the PDF follow it. Defaults = the GUI's defaults.
+@dataclass
+class ExportView:
+    agreement_metric: str = "rank_correlation"   # 4 Agreement: the heatmap
+    noise_metric: str = "rank_correlation"       # 5 Noise
+    noise_level: str = "global"                  # 5 Noise: "global" or "local"
+    local_metric: str = "feature_agreement"      # 6 Local: the spread over all rows
+    correlation_threshold: float = 0.8           # 7 Diagnostics
+    correlation_method: str = "pearson"          # 7 Diagnostics: "pearson" or "spearman"
+
+
+def _check(analysis, view: ExportView | None = None) -> None:
     if not analysis.has_results:
         raise ValueError("Run the analysis before exporting it.")
+    if view is None:
+        return
+    if view.noise_level not in levels(analysis):
+        raise ValueError("The local level needs both SHAP and LIME in the run.")
+    if view.agreement_metric not in metrics_for("global") or view.noise_metric not in metrics_for(view.noise_level):
+        raise ValueError("This metric cannot be used at this level (sign metrics are local only).")
+    if view.local_metric not in metrics_for("local"):
+        raise ValueError(f"Unknown metric '{view.local_metric}'.")
+
+
+def _has_local(analysis) -> bool:
+    return {"shap", "lime"} <= set(analysis.runs)
+
+
+# The levels that can be compared: global always, local only with SHAP and LIME.
+def levels(analysis) -> list[str]:
+    return ["global", "local"] if _has_local(analysis) else ["global"]
 
 
 # One global explanation per method: its mean importance over the seeds (as in the GUI).
@@ -62,17 +96,55 @@ def mean_global(runs: dict[str, list[Explanation]]) -> list[Explanation]:
                         feature_names=rs[0].feature_names, signed=False) for m, rs in runs.items()]
 
 
-# Noise baseline of every pair of methods, globally, with rank correlation (the report's headline metric).
-def noise_results(analysis) -> list[NoiseComparison]:
+# One local explanation: its values averaged over the seeds (as in the Local step).
+def mean_local(runs: list[Explanation]) -> Explanation:
+    return Explanation(method=runs[0].method, values=np.mean([r.values for r in runs], axis=0),
+                       feature_names=runs[0].feature_names, signed=True)
+
+
+# Noise baseline of every pair of methods that can be compared at this level, with one metric.
+def noise_results(analysis, metric: str = "rank_correlation", level: str = "global") -> list[NoiseComparison]:
     runs = analysis.runs
-    return [noise_baseline(runs[a], runs[b], rank_correlation, "global") for a, b in combinations(runs, 2)]
+    if level == "local":
+        runs = {m: r for m, r in runs.items() if m in ("shap", "lime")}
+        if len(runs) < 2:
+            return []
+    f = metric_function(metric, analysis.settings.k)
+    return [noise_baseline(runs[a], runs[b], f, level) for a, b in combinations(runs, 2)]
 
 
-def settings_dict(analysis) -> dict:
-    s = analysis.settings
+# The noise baseline for every metric at every level, one row per (metric, level, pair).
+def noise_table(analysis) -> pd.DataFrame:
+    return pd.concat([stability_table(noise_results(analysis, m, level), m, level)
+                      for level in levels(analysis) for m in metrics_for(level)], ignore_index=True)
+
+
+# The Local step for every row: the model's predicted probability and the six metrics, SHAP vs LIME.
+def local_rows_table(analysis) -> pd.DataFrame:
+    shap, lime = mean_local(analysis.runs["shap"]), mean_local(analysis.runs["lime"])
+    k, c = analysis.settings.k, analysis.settings.class_index
+    table = pd.DataFrame({"row": range(len(shap.values)),
+                          "predicted_probability": analysis.model.predict_proba(analysis.data["X_explain"])[:, c]})
+    for name in metrics_for("local"):
+        f = metric_function(name, k)
+        table[name] = [f(a, b) for a, b in zip(shap.values, lime.values)]
+    return table
+
+
+def _correlated(analysis, view: ExportView) -> list[tuple[str, str, float]]:
+    return correlated_pairs(analysis.X, view.correlation_threshold, view.correlation_method)
+
+
+def _correlation_title(view: ExportView) -> str:
+    return f"|r| >= {view.correlation_threshold:g}, {view.correlation_method.capitalize()}"
+
+
+def settings_dict(analysis, view: ExportView | None = None) -> dict:
+    s, view = analysis.settings, view or ExportView()
     return {"methods": list(s.methods), "seeds": s.n_seeds, "background_rows": s.n_background,
             "explained_rows": s.n_explain, "k": s.k, "permutation_repeats": s.n_repeats,
-            "class_index": s.class_index, "target": analysis.target}
+            "class_index": s.class_index, "target": analysis.target,
+            "correlation_threshold": view.correlation_threshold, "correlation_method": view.correlation_method}
 
 
 def input_files(analysis) -> dict[str, Path]:
@@ -82,24 +154,31 @@ def input_files(analysis) -> dict[str, Path]:
     return files
 
 
-# The figures of the report, by file name (without extension).
-def analysis_figures(analysis) -> dict[str, Figure]:
-    _check(analysis)
-    runs = analysis.runs
-    figures = {
-        "importance_by_method": plot_importance_comparison(runs),
-        "rank_by_method": plot_rank_heatmap(runs),
-        "agreement_rank_correlation": plot_agreement_heatmap(
-            agreement_table(mean_global(runs), k=analysis.settings.k), "rank_correlation"),
-        "noise_baseline": plot_noise_baseline(runs, rank_correlation, "Rank correlation"),
-    }
+# The figures of the GUI steps, as they are shown, by file name (without extension).
+def analysis_figures(analysis, view: ExportView | None = None) -> dict[str, Figure]:
+    view = view or ExportView()
+    _check(analysis, view)
+    runs, k = analysis.runs, analysis.settings.k
+    X_explain = analysis.data["X_explain"]
+
+    # 3 Results: a bar chart per method, and the SHAP summary.
+    figures = {f"importance_{m}": plot_importance(runs[m], top=TOP) for m in runs}
     if "shap" in runs:
-        figures["shap_summary"] = plot_shap_beeswarm(runs["shap"], analysis.data["X_explain"])
-    if {"shap", "lime"} <= set(runs):
-        shap, lime = (Explanation(method=m, values=np.mean([r.values for r in runs[m]], axis=0),
-                                  feature_names=runs[m][0].feature_names, signed=True) for m in ("shap", "lime"))
-        floor = noise_baseline(runs["shap"], runs["lime"], rank_correlation, "local").noise_floor
-        figures["local_shap_vs_lime"] = plot_local_agreement(shap, lime, rank_correlation, "Rank correlation", floor)
+        figures["shap_summary"] = plot_shap_beeswarm(runs["shap"], X_explain, top=TOP)
+    # 4 Agreement: the ranks by method, and the heatmap of the chosen metric.
+    figures["rank_by_method"] = plot_rank_dots(runs)
+    figures[f"agreement_{view.agreement_metric}"] = plot_agreement_heatmap(
+        agreement_table(mean_global(runs), k=k), view.agreement_metric)
+    # 5 Noise: the chosen metric and level.
+    noise_runs = runs if view.noise_level == "global" else {m: runs[m] for m in ("shap", "lime") if m in runs}
+    figures[f"noise_baseline_{view.noise_level}_{view.noise_metric}"] = plot_noise_baseline(
+        noise_runs, metric_function(view.noise_metric, k), metric_label(view.noise_metric, k), level=view.noise_level)
+    # 6 Local: the spread of the chosen metric over all rows, with the local noise floor.
+    if _has_local(analysis):
+        f = metric_function(view.local_metric, k)
+        floor = noise_baseline(runs["shap"], runs["lime"], f, "local").noise_floor
+        figures[f"local_agreement_{view.local_metric}"] = plot_local_agreement(
+            mean_local(runs["shap"]), mean_local(runs["lime"]), f, metric_label(view.local_metric, k), floor)
     return figures
 
 
@@ -151,7 +230,8 @@ def _table_page(title: str, table: pd.DataFrame, columns: dict[str, str], rows: 
     return fig
 
 
-def summary_lines(analysis) -> list[str]:
+def summary_lines(analysis, view: ExportView | None = None) -> list[str]:
+    view = view or ExportView()
     s, p = analysis.settings, analysis.performance
     lines = [f"ConcordXAI {__version__}", "", "## Inputs",
              f"Model: {analysis.model_path.name}", f"Test data: {analysis.test_path.name} "
@@ -164,20 +244,23 @@ def summary_lines(analysis) -> list[str]:
               f"k = {s.k} · permutation repeats {s.n_repeats} · class {analysis.classes[s.class_index]}",
               "", "## Model performance (test data)"]
     lines += [f"  {name:<20}{value:.3f}" for name, value in p.items()]
-    lines += ["", "## Is the disagreement beyond seed noise? (global, rank correlation)"]
-    for r in noise_results(analysis):
+    lines += ["", f"## Is the disagreement beyond seed noise? ({view.noise_level}, "
+                  f"{metric_label(view.noise_metric, s.k).lower()})"]
+    for r in noise_results(analysis, view.noise_metric, view.noise_level):
         verdict = "beyond noise" if r.beyond_noise else "within noise"
         lines.append(f"{METHOD_NAMES[r.method_a]} – {METHOD_NAMES[r.method_b]}: {verdict}. Agreement "
                      f"{r.cross.mean:.2f}, noise floor {r.noise_floor:.2f}, gap {r.gap:+.2f}.")
-    pairs = correlated_pairs(analysis.X, 0.8)
-    lines += ["", "## Correlated features (|r| >= 0.8, Pearson)",
+    lines.append("Every metric at every level is in noise_baseline.csv.")
+    pairs = _correlated(analysis, view)
+    lines += ["", f"## Correlated features ({_correlation_title(view)})",
               f"{len(pairs)} pairs" + (" — a likely cause of disagreement for permutation importance."
                                        if pairs else ".")]
     return lines
 
 
-def write_pdf_report(analysis, path: str | Path) -> Path:
-    _check(analysis)
+def write_pdf_report(analysis, path: str | Path, view: ExportView | None = None) -> Path:
+    view = view or ExportView()
+    _check(analysis, view)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     runs, k = analysis.runs, analysis.settings.k
@@ -187,19 +270,27 @@ def write_pdf_report(analysis, path: str | Path) -> Path:
     agreement = agreement_table(mean_global(runs), k=k)
     agreement["pair"] = [f"{METHOD_NAMES[a]} – {METHOD_NAMES[b]}"
                          for a, b in zip(agreement["method_a"], agreement["method_b"])]
-    pages = [_text_page("ConcordXAI report", summary_lines(analysis)),
+    noise = stability_table(noise_results(analysis, view.noise_metric, view.noise_level))
+    noise["pair"] = [f"{METHOD_NAMES[a]} – {METHOD_NAMES[b]}" for a, b in zip(noise["method_a"], noise["method_b"])]
+    noise["verdict"] = noise["beyond_noise"].map({True: "Beyond noise", False: "Within noise"})
+    pages = [_text_page("ConcordXAI report", summary_lines(analysis, view)),
              _table_page("Global importance and rank by method (mean over the seeds)",
                          results_table(runs), importance),
              _table_page("Agreement between methods (global)", agreement,
                          {"pair": "Pair", "feature_agreement": f"Feature agr. (k={k})",
                           "rank_agreement": f"Rank agr. (k={k})", "rank_correlation": "Rank corr.",
-                          "pairwise_rank_agreement": "Pairwise rank agr."}, decimals=2)]
-    pairs = correlated_pairs(analysis.X, 0.8)
+                          "pairwise_rank_agreement": "Pairwise rank agr."}, decimals=2),
+             _table_page(f"Agreement compared with seed noise ({view.noise_level}, "
+                         f"{metric_label(view.noise_metric, k).lower()})", noise,
+                         {"pair": "Pair", "self_a_mean": "Self A", "self_b_mean": "Self B", "cross_mean": "Cross",
+                          "noise_floor": "Noise floor", "gap": "Gap", "verdict": "Verdict"}, decimals=2)]
+    pairs = _correlated(analysis, view)
     if pairs:
-        pages.append(_table_page("Correlated feature pairs (|r| >= 0.8, Pearson)", correlated_pairs_table(pairs),
+        pages.append(_table_page(f"Correlated feature pairs ({_correlation_title(view)})",
+                                 correlated_pairs_table(pairs),
                                  {"feature_a": "Feature A", "feature_b": "Feature B",
                                   "correlation": "Correlation"}, decimals=3))
-    pages += list(analysis_figures(analysis).values())
+    pages += list(analysis_figures(analysis, view).values())
     with PdfPages(path) as pdf:
         for fig in pages:
             pdf.savefig(fig)
@@ -208,13 +299,14 @@ def write_pdf_report(analysis, path: str | Path) -> Path:
 
 # Writes everything chosen into `folder` and returns the paths written.
 def export_all(analysis, folder: str | Path, pdf: bool = True, tables: bool = True,
-               figures: bool = True, meta: bool = True) -> list[Path]:
-    _check(analysis)
+               figures: bool = True, meta: bool = True, view: ExportView | None = None) -> list[Path]:
+    view = view or ExportView()
+    _check(analysis, view)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     if pdf:
-        written.append(write_pdf_report(analysis, folder / "report.pdf"))
+        written.append(write_pdf_report(analysis, folder / "report.pdf", view))
     if tables:
         runs = analysis.runs
         all_runs = [r for rs in runs.values() for r in rs]
@@ -223,13 +315,16 @@ def export_all(analysis, folder: str | Path, pdf: bool = True, tables: bool = Tr
             export_global_importance(all_runs, folder / "global_importance.csv"),
             export_table(results_table(runs), folder / "results.csv"),
             export_agreement(mean_global(runs), folder / "agreement_global.csv", k=analysis.settings.k),
-            export_stability(noise_results(analysis), folder / "noise_baseline.csv", "rank_correlation", "global"),
-            export_table(correlated_pairs_table(correlated_pairs(analysis.X, 0.8)), folder / "correlated_pairs.csv"),
+            export_table(noise_table(analysis), folder / "noise_baseline.csv"),
+            export_table(correlated_pairs_table(_correlated(analysis, view)), folder / "correlated_pairs.csv"),
             export_table(performance_table(analysis.performance), folder / "performance.csv"),
         ]
+        if _has_local(analysis):
+            written.append(export_table(local_rows_table(analysis), folder / "agreement_local_rows.csv"))
     if figures:
-        for name, fig in analysis_figures(analysis).items():
+        for name, fig in analysis_figures(analysis, view).items():
             written.append(export_figure(fig, folder / "figures" / f"{name}.png"))
     if meta:
-        written.append(export_metadata(folder / "metadata.json", settings_dict(analysis), input_files(analysis)))
+        written.append(export_metadata(folder / "metadata.json", settings_dict(analysis, view),
+                                       input_files(analysis)))
     return written

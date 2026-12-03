@@ -4,6 +4,9 @@
     Tables (CSV)       explanations, global importance, results, agreement, noise baseline, diagnostics
     Figures (PNG)      figures/*.png, the same plots as the report
     Metadata (JSON)    settings, package versions and fingerprints of the input files
+
+The figures and the report follow what the other steps show (the metric, level and threshold chosen
+there): app.py sets `current_view` to a function that reads them. The CSV tables hold every metric.
 """
 
 from __future__ import annotations
@@ -12,26 +15,32 @@ import os
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog
+from typing import Callable
 
 import ttkbootstrap as ttk
 
 from concordxai.gui import style
 from concordxai.gui.steps import ResultPage
-from concordxai.report import export_all
+from concordxai.report import ExportView, export_all
 
 OUTPUTS = [
     ("pdf", "PDF report", "Summary, tables and figures in one file — ready to print or attach"),
-    ("tables", "Tables (CSV)", "Explanations, importance, agreement, noise baseline and diagnostics"),
-    ("figures", "Figures (PNG)", "The report's plots as separate images"),
+    ("tables", "Tables (CSV)", "Explanations, importance, agreement, noise baseline and diagnostics — every metric"),
+    ("figures", "Figures (PNG)", "The plots as shown in the steps, as separate images"),
     ("meta", "Metadata (JSON)", "Settings, package versions and fingerprints of the input files"),
 ]
 
 
 class ExportTab(ResultPage):
+    # What the other steps show; replaced by app.py. The default is the steps' own defaults.
+    current_view: Callable[[], ExportView] = staticmethod(ExportView)
+
     def build(self, content: tk.Frame) -> None:
         body = style.page(content)
         body.pack(anchor="nw", fill="x", padx=32, pady=28)
-        style.heading(body, self.step.title).pack(anchor="w", pady=(0, 20))
+        style.heading(body, self.step.title).pack(anchor="w")
+        style.hint(body, "The figures and the report show the metric, level and threshold chosen in the "
+                         "other steps. The CSV tables have every metric.").pack(anchor="w", pady=(4, 20))
 
         outer, card = style.card(body, padding=20)
         outer.pack(anchor="w", fill="x")
@@ -83,7 +92,7 @@ class ExportTab(ResultPage):
         style.set_text(self.status, "Saving…", "muted")
         self.update_idletasks()
         try:
-            written = export_all(self.analysis, folder, **chosen)
+            written = export_all(self.analysis, folder, view=self.current_view(), **chosen)
         except (OSError, ValueError) as e:
             style.set_text(self.status, f"Could not save: {e}", "danger")
             return
