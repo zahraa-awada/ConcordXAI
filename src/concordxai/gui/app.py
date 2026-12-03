@@ -17,7 +17,7 @@ from ttkbootstrap.dialogs import Messagebox
 from concordxai import __version__
 from concordxai.gui import style
 from concordxai.gui.agreement_tab import AgreementTab
-from concordxai.gui.diagnostics_tab import DiagnosticsTab
+from concordxai.gui.diagnostics_tab import COEFFICIENTS, DiagnosticsTab
 from concordxai.gui.export_tab import ExportTab
 from concordxai.gui.load_tab import LoadTab
 from concordxai.gui.local_tab import LocalTab
@@ -27,6 +27,7 @@ from concordxai.session import Analysis
 from concordxai.gui.settings_tab import SettingsTab
 from concordxai.gui.steps import LOAD, LOADED, NAMES, RUN, SETTINGS, STEPS, PreviewPage, ResultPage
 from concordxai.gui.style import Fonts
+from concordxai.report import ExportView
 
 TABS = NAMES  # "1 Load", "2 Settings", ...
 FIRST_RESULT_TAB = 2
@@ -95,6 +96,7 @@ class App:
         self.local_tab = LocalTab(container, STEPS[LOCAL], go_to=self.select, analysis=self.analysis)
         self.diagnostics_tab = DiagnosticsTab(container, STEPS[DIAGNOSTICS], go_to=self.select, analysis=self.analysis)
         self.export_tab = ExportTab(container, STEPS[EXPORT], go_to=self.select, analysis=self.analysis)
+        self.export_tab.current_view = self.export_view
         built: dict[int, ResultPage] = {RESULTS: self.results_tab, AGREEMENT: self.agreement_tab,
                                         NOISE: self.noise_tab, LOCAL: self.local_tab,
                                         DIAGNOSTICS: self.diagnostics_tab, EXPORT: self.export_tab}
@@ -158,6 +160,22 @@ class App:
         for preview in self.previews:
             preview.update_state(self.analysis.loaded, self.analysis.has_results)
         self.settings_tab.show_needs_load(not self.analysis.loaded)
+
+    # What the result steps show right now, so the export matches the screen.
+    def export_view(self) -> ExportView:
+        view = ExportView()
+        if self.agreement_tab.showing_results:
+            view.agreement_metric = self.agreement_tab.metric_key
+        if self.noise_tab.showing_results:
+            view.noise_metric, view.noise_level = self.noise_tab.metric_key, self.noise_tab.level_key
+        if self.local_tab.showing_results and self.local_tab.available:
+            view.local_metric = self.local_tab.metric_key
+        try:  # a half-typed threshold keeps the default; the Diagnostics step flags it
+            view.correlation_threshold = float(self.diagnostics_tab.threshold.get())
+        except ValueError:
+            pass
+        view.correlation_method = COEFFICIENTS[self.diagnostics_tab.coefficient.get()]
+        return view
 
     def set_status(self, text: str) -> None:
         self.status.configure(text=text)

@@ -157,9 +157,14 @@ class LocalTab(ResultPage):
         for name, value in self.metric_values.items():
             value.configure(text=f"{self._metric(name)(self.shap.values[i], self.lime.values[i]):.2f}")
 
+    # The metric key of the label chosen in the "Across all rows" box.
+    @property
+    def metric_key(self) -> str:
+        return {self._label(m): m for m in metrics_for("local")}[self.metric.get()]
+
     # How the chosen metric is spread over all rows, with the local noise floor.
     def draw_spread(self) -> None:
-        key = {self._label(m): m for m in metrics_for("local")}[self.metric.get()]
+        key = self.metric_key
         metric = self._metric(key)
         runs = self.analysis.runs
         floor = noise_baseline(runs["shap"], runs["lime"], metric, "local").noise_floor

@@ -19,18 +19,9 @@ from concordxai.core.explanation import Explanation
 from concordxai.core.plots import plot_agreement_heatmap, plot_rank_dots
 from concordxai.gui import style
 from concordxai.gui.steps import ResultPage
-from concordxai.io.export import agreement_table, metrics_for
+from concordxai.io.export import METRIC_NAMES, agreement_table, metrics_for  # METRIC_NAMES also used by Noise, Local
 from concordxai.session import METHOD_NAMES
 
-# Names shown to the user for each agreement metric (also used by the Noise and Local steps).
-METRIC_NAMES = {
-    "feature_agreement": "Feature agreement",
-    "rank_agreement": "Rank agreement",
-    "sign_agreement": "Sign agreement",
-    "signed_rank_agreement": "Signed rank agreement",
-    "rank_correlation": "Rank correlation",
-    "pairwise_rank_agreement": "Pairwise rank agreement",
-}
 TOP_K_METRICS = {"feature_agreement", "rank_agreement", "sign_agreement", "signed_rank_agreement"}
 
 

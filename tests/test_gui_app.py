@@ -270,6 +270,24 @@ def test_export_tab_saves_files(app, files, tmp_path):
     assert (tmp_path / "out" / "report.pdf").exists() and (tmp_path / "out" / "results.csv").exists()
     assert not (tmp_path / "out" / "figures").exists()  # unticked, so not written
 
+    # The figures follow what the other steps show.
+    app.agreement_tab.metric.set("Feature agreement (k = 2)")
+    app.noise_tab.level.set("Local (row by row, SHAP vs LIME)")
+    app.noise_tab._level_changed()
+    app.noise_tab.metric.set("Sign agreement (k = 2)")
+    app.local_tab.metric.set("Rank correlation")
+    app.diagnostics_tab.coefficient.set("Spearman")
+    view = app.export_view()
+    assert (view.agreement_metric, view.noise_metric, view.noise_level, view.local_metric,
+            view.correlation_method) == ("feature_agreement", "sign_agreement", "local", "rank_correlation",
+                                         "spearman")
+    export.folder.set(str(tmp_path / "out2"))
+    export.choices["figures"].set(True)
+    export.export()
+    figures = {p.stem for p in (tmp_path / "out2" / "figures").iterdir()}
+    assert {"agreement_feature_agreement", "noise_baseline_local_sign_agreement",
+            "local_agreement_rank_correlation"} <= figures
+
 
 # The Help menu belongs to its button (Tk opens it only then) and has the three entries; there is no File menu.
 def test_help_menu(app):
