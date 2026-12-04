@@ -15,6 +15,7 @@ import ttkbootstrap as ttk
 from ttkbootstrap.dialogs import Messagebox
 
 from concordxai import __version__
+from concordxai.logging_config import setup_logging
 from concordxai.gui import style
 from concordxai.gui.agreement_tab import AgreementTab
 from concordxai.gui.diagnostics_tab import COEFFICIENTS, DiagnosticsTab
@@ -207,6 +208,9 @@ class App:
 
 
 def run() -> None:
+    logger = setup_logging()
+    logger.info("Starting ConcordXAI GUI")
+
     root = ttk.Window(title="ConcordXAI", theme=style.THEME)
     App(root)
     root.mainloop()
