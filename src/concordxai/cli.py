@@ -19,6 +19,7 @@ from typing import Callable
 import pandas as pd
 
 from concordxai import __version__
+from concordxai.logging_config import setup_logging
 from concordxai.core import plots
 from concordxai.core.diagnostics import correlated_pairs, model_performance
 from concordxai.core.explainers import explain_lime, explain_permutation, explain_shap
@@ -308,6 +309,8 @@ def run_session(out: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    logger = setup_logging()
+    logger.info("Starting ConcordXAI CLI")
     parser = argparse.ArgumentParser(
         prog="concordxai",
         description="Measure agreement between SHAP, LIME and permutation importance. "
