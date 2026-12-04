@@ -29,12 +29,14 @@ def correlated_pairs(
 def model_performance(model, X: pd.DataFrame, y) -> dict[str, float]:
     y = np.asarray(y)
     y_pred = model.predict(X)
-    n_classes = len(np.unique(y))
-    _, counts = np.unique(y, return_counts=True)
+    classes, counts = np.unique(y, return_counts=True)
+    # Binary F1 scores the second class (the one explained by default), so text labels work too.
+    f1 = (f1_score(y, y_pred, pos_label=classes[1]) if len(classes) == 2
+          else f1_score(y, y_pred, average="macro"))
     return {
         #The baseline is the accuracy of always predicting the most common class. A model barely above it has learned little, so its explanations mean little.
         "accuracy": float(accuracy_score(y, y_pred)),
         "balanced_accuracy": float(balanced_accuracy_score(y, y_pred)),
-        "f1": float(f1_score(y, y_pred, average="binary" if n_classes == 2 else "macro")), #binary for 2 classes and macro-averaged otherwise
+        "f1": float(f1),  # binary for 2 classes, macro-averaged otherwise
         "majority_baseline": float(counts.max() / counts.sum()),
     }

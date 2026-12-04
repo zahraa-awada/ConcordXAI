@@ -52,3 +52,12 @@ def test_majority_baseline():
     perf = model_performance(AlwaysZero(), pd.DataFrame({"x": [1, 2, 3, 4]}), y)
     assert perf["majority_baseline"] == 0.75
     assert perf["accuracy"] == 0.75
+
+# Text labels (e.g. "benign"/"malignant") work: binary F1 scores the second class.
+def test_model_performance_text_labels():
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame(rng.normal(size=(300, 2)), columns=["x0", "x1"])
+    y = np.where(X["x0"] > 0, "malignant", "benign")
+    model = LogisticRegression().fit(X, y)
+    perf = model_performance(model, X, y)
+    assert perf["f1"] > 0.9
