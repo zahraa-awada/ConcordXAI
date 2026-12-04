@@ -165,11 +165,19 @@ class DataTable(tk.Frame):
         for i, (name, header) in enumerate(columns.items()):
             numeric = pd.api.types.is_numeric_dtype(data[name])
             width = (widths or {}).get(name, 80 if numeric else 170)
+            width = max(width, self._fit(header, data[name]))  # never cut off a header or a value
             # Numbers align right; the first column (the names) on the left; other text is centred.
             anchor = "e" if numeric else ("w" if i == 0 else "center")
             self.tree.heading(name, text=header, command=lambda n=name: self.sort(n))
             self.tree.column(name, anchor=anchor, width=width, minwidth=40, stretch=i == 0)
         self._fill(self.data)
+
+    # Pixels needed to show the header and the longest value in full, at the screen's scaling.
+    def _fit(self, header: str, values: pd.Series) -> int:
+        # The theme may draw headers in either font, so measure with the wider one.
+        fonts = [tkfont.nametofont("TkHeadingFont"), tkfont.nametofont("TkDefaultFont")]
+        texts = [header] + [self._format(v) for v in values]
+        return max(f.measure(s) for f in fonts for s in texts) + 32  # room for padding and the sort click
 
     def sort(self, column: str) -> None:
         ascending = not (self.sorted_by == (column, True))
