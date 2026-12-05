@@ -47,6 +47,34 @@ optionally, the training CSV. Pick the label column and press Check.
 7 Diagnostics — correlated features and model performance (available right after Check).
 8 Export — save a PDF report, CSV tables, figures and metadata.""")
 
+METHODS_HELP = ("How the methods work", """\
+All three methods answer "which features matter most to this model?", but in different ways, \
+so they can disagree.
+
+SHAP (SHapley Additive exPlanations)
+Explains one row at a time. It starts from the model's average prediction and asks how each \
+feature's value in this row moved the prediction away from that average. To be fair to every \
+feature, it tries the features in many combinations and gives each one its average effect. \
+The effects add up exactly to the gap between this row's prediction and the average. Positive \
+pushes the prediction up, negative pushes it down. Averaging their size over many rows gives a \
+global ranking.
+
+LIME (Local Interpretable Model-agnostic Explanations)
+Explains one row at a time. It makes many slightly changed copies of the row, asks the model to \
+predict each one, and fits a simple linear model that imitates the model near that row. The weights \
+of that simple model are the explanation: their size is the importance, their sign the direction. \
+Because the copies are random, results change a little from seed to seed.
+
+Permutation importance
+Explains the model as a whole, not single rows. It shuffles one feature's column in the test data, \
+which breaks its link with the label, and measures how much the model's score drops. A big drop \
+means the model relies on that feature; no drop means it barely uses it. Shuffling is random, so it \
+is repeated and averaged. It gives no sign, and correlated features can share or hide each other's \
+importance.
+
+In short: SHAP and LIME say how each feature moved a prediction (local, signed); permutation says \
+how much the model's accuracy depends on each feature (global, unsigned).""")
+
 METRICS_HELP = ("What the metrics mean", """\
 All metrics go from 0 (no agreement) to 1 (full agreement); rank correlation goes from -1 to 1.
 k = the number of top features compared (set on 2 Settings).
@@ -128,6 +156,7 @@ class App:
                                padx=12, pady=6, cursor="hand2")
         self.help_menu = tk.Menu(button, tearoff=False)
         self.help_menu.add_command(label="How to use ConcordXAI", command=lambda: self._show(*HOW_TO))
+        self.help_menu.add_command(label="How the methods work", command=lambda: self._show(*METHODS_HELP))
         self.help_menu.add_command(label="What the metrics mean", command=lambda: self._show(*METRICS_HELP))
         self.help_menu.add_separator()
         self.help_menu.add_command(label="About ConcordXAI", command=lambda: self._show(*about()))

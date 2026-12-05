@@ -289,11 +289,11 @@ def test_export_tab_saves_files(app, files, tmp_path):
             "local_agreement_rank_correlation"} <= figures
 
 
-# The Help menu belongs to its button (Tk opens it only then) and has the three entries; there is no File menu.
+# The Help menu belongs to its button (Tk opens it only then) and has the four entries; there is no File menu.
 def test_help_menu(app):
     menu = app.help_menu
     labels = [menu.entrycget(i, "label") for i in range(menu.index("end") + 1) if menu.type(i) == "command"]
-    assert labels == ["How to use ConcordXAI", "What the metrics mean", "About ConcordXAI"]
+    assert labels == ["How to use ConcordXAI", "How the methods work", "What the metrics mean", "About ConcordXAI"]
     assert str(menu).startswith(str(menu.master))  # the menu is a child of the Help button
 
 
