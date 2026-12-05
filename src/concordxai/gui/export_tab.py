@@ -4,6 +4,7 @@
     Tables (CSV)       explanations, global importance, results, agreement, noise baseline, diagnostics
     Figures (PNG)      figures/*.png, the same plots as the report
     Metadata (JSON)    settings, package versions and fingerprints of the input files
+    Python script      analysis.py, which re-runs this analysis without the GUI (script_export.py)
 
 The figures and the report follow what the other steps show (the metric, level and threshold chosen
 there): app.py sets `current_view` to a function that reads them. The CSV tables hold every metric.
@@ -28,6 +29,7 @@ OUTPUTS = [
     ("tables", "Tables (CSV)", "Explanations, importance, agreement, noise baseline and diagnostics — every metric"),
     ("figures", "Figures (PNG)", "The plots as shown in the steps, as separate images"),
     ("meta", "Metadata (JSON)", "Settings, package versions and fingerprints of the input files"),
+    ("script", "Python script (.py)", "analysis.py: re-runs this analysis and saves its results, no GUI needed"),
 ]
 
 

@@ -82,3 +82,58 @@ def test_ctrl_c_stops_cleanly(monkeypatch, files, capsys):
     monkeypatch.setattr("builtins.input", interrupt)
     assert main(["--out", str(files / "results")]) == 0
     assert "Stopped." in capsys.readouterr().out
+
+
+# ---- without questions (--model, --test, --label) ----
+
+SMALL = ["--seeds", "2", "--background", "10", "--explain", "3", "--k", "2", "--repeats", "2"]
+
+
+# input() must never be called when the flags are given.
+def no_questions(monkeypatch):
+    def fail(prompt=""):
+        raise AssertionError(f"asked a question: {prompt}")
+    monkeypatch.setattr("builtins.input", fail)
+
+
+# The whole analysis runs from the flags and saves the same outputs as the GUI, plus the script.
+def test_batch_run(monkeypatch, files, capsys):
+    no_questions(monkeypatch)
+    out = files / "results"
+    code = main(["--model", str(files / "model.joblib"), "--test", str(files / "data.csv"), "--label", "label",
+                 "--train", str(files / "train.csv"), "--class", "1", "--out", str(out), *SMALL])
+    assert code == 0
+    for name in ("report.pdf", "noise_baseline.csv", "metadata.json", "analysis.py"):
+        assert (out / name).exists(), name
+    printed = capsys.readouterr().out
+    assert "SHAP - LIME" in printed and "noise" in printed
+    settings = json.loads((out / "metadata.json").read_text())["settings"]
+    assert settings["seeds"] == 2 and settings["k"] == 2
+
+
+# Only some methods, chosen by name.
+def test_batch_methods(monkeypatch, files):
+    no_questions(monkeypatch)
+    out = files / "results"
+    assert main(["--model", str(files / "model.joblib"), "--test", str(files / "data.csv"), "--label", "label",
+                 "--methods", "shap,permutation", "--out", str(out), *SMALL]) == 0
+    assert json.loads((out / "metadata.json").read_text())["settings"]["methods"] == ["shap", "permutation"]
+
+
+# Mistakes give a clear message and exit code 1, without a traceback.
+@pytest.mark.parametrize("extra, message", [
+    (["--class", "7"], "Unknown class"),
+    (["--methods", "shap,magic"], "magic"),
+])
+def test_batch_errors(monkeypatch, files, capsys, extra, message):
+    no_questions(monkeypatch)
+    code = main(["--model", str(files / "model.joblib"), "--test", str(files / "data.csv"), "--label", "label",
+                 "--out", str(files / "results"), *SMALL, *extra])
+    assert code == 1
+    assert message in capsys.readouterr().out
+
+
+def test_batch_needs_model_test_and_label(files):
+    with pytest.raises(SystemExit) as exc:
+        main(["--model", str(files / "model.joblib")])
+    assert exc.value.code == 2  # argparse's error code

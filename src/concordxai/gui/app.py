@@ -45,7 +45,7 @@ optionally, the training CSV. Pick the label column and press Check.
 5 Noise — whether that disagreement is bigger than each method's own seed-to-seed noise.
 6 Local — SHAP vs LIME for one explained row at a time.
 7 Diagnostics — correlated features and model performance (available right after Check).
-8 Export — save a PDF report, CSV tables, figures and metadata.""")
+8 Export — save a PDF report, CSV tables, figures, metadata and a Python script that re-runs the analysis.""")
 
 METHODS_HELP = ("How the methods work", """\
 All three methods answer "which features matter most to this model?", but in different ways, \

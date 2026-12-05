@@ -1,4 +1,11 @@
-"""Command-line interface: `concordxai` starts an interactive session that walks through the analysis.
+"""Command-line interface. Two ways to use it:
+
+    concordxai --model model.joblib --test test.csv --label diagnosis [--train train.csv] [--out results]
+        runs the whole analysis without questions (same steps and outputs as the GUI's Export,
+        including analysis.py) and prints each pair's verdict. See `concordxai --help` for the settings.
+
+    concordxai
+        starts an interactive session that walks through the analysis step by step:
 
     Step 1  Load       dataset, label column, model, compatibility check, correlated features
     Step 2  Model      how good the model is (accuracy, F1, majority baseline)
@@ -11,6 +18,7 @@ After each step the results are printed, and the tables (CSV) and plots (PNG) ar
 from __future__ import annotations
 
 import argparse
+import logging
 from functools import partial
 from itertools import combinations
 from pathlib import Path
@@ -20,6 +28,8 @@ import pandas as pd
 
 from concordxai import __version__
 from concordxai.logging_config import setup_logging
+from concordxai.report import export_all, noise_results
+from concordxai.session import Analysis, Settings
 from concordxai.core import plots
 from concordxai.core.diagnostics import correlated_pairs, model_performance
 from concordxai.core.explainers import explain_lime, explain_permutation, explain_shap
@@ -308,17 +318,88 @@ def run_session(out: Path) -> int:
     return 0
 
 
+# ---- without questions: everything comes from the flags ----
+
+# --class accepts a class name ("malignant") or its position in the model's classes (0, 1, ...).
+def _class_index(analysis: Analysis, answer: str | None) -> int:
+    if answer is None:
+        return analysis.default_settings().class_index
+    names = [str(c) for c in analysis.classes]
+    if answer in names:
+        return names.index(answer)
+    if answer.isdigit() and int(answer) < len(names):
+        return int(answer)
+    raise ValueError(f"Unknown class '{answer}'. The model's classes are: {', '.join(names)}.")
+
+
+def _progress(done: int, total: int, text: str) -> None:
+    print(f"  [{done}/{total}] {text}", flush=True)
+
+
+def run_batch(args: argparse.Namespace) -> int:
+    log = logging.getLogger("concordxai.cli")  # by name: __name__ is "__main__" with `python -m concordxai.cli`
+    out = Path(args.out)
+    try:
+        analysis = Analysis()
+        analysis.load(args.model, args.test, args.label, args.train)
+        print(f"Loaded {Path(args.model).name} and {Path(args.test).name}: "
+              + ", ".join(f"{name} {value:.3f}" for name, value in analysis.performance.items()))
+        defaults = analysis.default_settings()
+        settings = Settings(
+            methods=_methods(args.methods) if args.methods else defaults.methods,
+            n_seeds=args.seeds, n_background=args.background, n_explain=args.explain,
+            k=args.k if args.k is not None else defaults.k, n_repeats=args.repeats,
+            class_index=_class_index(analysis, args.class_name))
+        print(f"Explaining class {analysis.classes[settings.class_index]} with "
+              f"{', '.join(_name(m) for m in settings.methods)} ({settings.n_seeds} seeds each)")
+        analysis.run(settings, progress=_progress)
+        written = export_all(analysis, out, script=True)
+    except ERRORS as e:
+        log.warning("Command-line run failed: %s", e)
+        print(f"Error: {e}")
+        return 1
+    print(f"\nSaved {len(written)} files to {out.resolve()}")
+    for r in noise_results(analysis):
+        verdict = "beyond noise" if r.beyond_noise else "within noise"
+        print(f"{_name(r.method_a)} - {_name(r.method_b)}: {verdict} "
+              f"(rank correlation {r.cross.mean:.2f}, noise floor {r.noise_floor:.2f})")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     logger = setup_logging()
     logger.info("Starting ConcordXAI CLI")
+    defaults = Settings()
     parser = argparse.ArgumentParser(
         prog="concordxai",
-        description="Measure agreement between SHAP, LIME and permutation importance. "
-                    "Starts an interactive session that walks through the analysis step by step.",
+        description="Measure agreement between SHAP, LIME and permutation importance. With --model, --test "
+                    "and --label the analysis runs without questions; without them, an interactive session "
+                    "walks through it step by step.",
     )
     parser.add_argument("--version", action="version", version=f"concordxai {__version__}")
     parser.add_argument("--out", default="concordxai_results", help="folder for the results (default: concordxai_results)")
+    batch = parser.add_argument_group("run without questions")
+    batch.add_argument("--model", help="trained scikit-learn classifier (.joblib or .pkl)")
+    batch.add_argument("--test", help="test data (CSV) with the label column")
+    batch.add_argument("--label", help="name of the label column")
+    batch.add_argument("--train", help="training data (CSV), optional: reference data for SHAP and LIME")
+    batch.add_argument("--methods", help="comma-separated, e.g. shap,lime (default: all three)")
+    batch.add_argument("--class", dest="class_name", help="class to explain: name or index (default: the second class)")
+    batch.add_argument("--seeds", type=int, default=defaults.n_seeds, help=f"runs per method (default: {defaults.n_seeds})")
+    batch.add_argument("--background", type=int, default=defaults.n_background,
+                       help=f"rows SHAP compares against (default: {defaults.n_background})")
+    batch.add_argument("--explain", type=int, default=defaults.n_explain,
+                       help=f"rows explained by SHAP and LIME (default: {defaults.n_explain})")
+    batch.add_argument("--k", type=int, help="top features for the top-k metrics (default: 5)")
+    batch.add_argument("--repeats", type=int, default=defaults.n_repeats,
+                       help=f"permutation repeats (default: {defaults.n_repeats})")
     args = parser.parse_args(argv)
+
+    given = [name for name in ("model", "test", "label") if getattr(args, name)]
+    if given and len(given) < 3:
+        parser.error("--model, --test and --label are needed together")
+    if given:
+        return run_batch(args)
     return run_session(Path(args.out))
 
 

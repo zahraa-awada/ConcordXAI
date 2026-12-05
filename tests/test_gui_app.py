@@ -269,6 +269,7 @@ def test_export_tab_saves_files(app, files, tmp_path):
     assert export.status.cget("text").startswith("✓ Saved")
     assert (tmp_path / "out" / "report.pdf").exists() and (tmp_path / "out" / "results.csv").exists()
     assert not (tmp_path / "out" / "figures").exists()  # unticked, so not written
+    assert (tmp_path / "out" / "analysis.py").exists()  # the Python script is ticked by default
 
     # The figures follow what the other steps show.
     app.agreement_tab.metric.set("Feature agreement (k = 2)")

@@ -5,6 +5,7 @@ Used by the Export step of the GUI, and usable from Python:
     from concordxai.report import export_all, ExportView
     export_all(analysis, "results/")                                   # analysis = a session.Analysis after run()
     export_all(analysis, "results/", view=ExportView(noise_metric="feature_agreement", noise_level="local"))
+    export_all(analysis, "results/", script=True)                      # also analysis.py, to re-run it
 
 The CSV tables hold every metric at every level, so nothing is lost.
 The figures and the PDF follow `view`: the metric, level and threshold chosen in the GUI steps
@@ -13,6 +14,7 @@ The figures and the PDF follow `view`: the metric, level and threshold chosen in
 
 from __future__ import annotations
 
+import logging
 import textwrap
 from dataclasses import dataclass
 from itertools import combinations
@@ -51,6 +53,9 @@ from concordxai.io.export import (
     results_table,
     stability_table,
 )
+from concordxai.script_export import SCRIPT_NAME, export_script
+
+log = logging.getLogger(__name__)
 
 METHOD_NAMES = {"shap": "SHAP", "lime": "LIME", "permutation": "Permutation"}
 A4 = (8.27, 11.69)  # inches
@@ -298,8 +303,10 @@ def write_pdf_report(analysis, path: str | Path, view: ExportView | None = None)
 
 
 # Writes everything chosen into `folder` and returns the paths written.
+# script=True also writes analysis.py, a Python script that reproduces the analysis (script_export.py).
 def export_all(analysis, folder: str | Path, pdf: bool = True, tables: bool = True,
-               figures: bool = True, meta: bool = True, view: ExportView | None = None) -> list[Path]:
+               figures: bool = True, meta: bool = True, view: ExportView | None = None,
+               script: bool = False) -> list[Path]:
     view = view or ExportView()
     _check(analysis, view)
     folder = Path(folder)
@@ -327,4 +334,7 @@ def export_all(analysis, folder: str | Path, pdf: bool = True, tables: bool = Tr
     if meta:
         written.append(export_metadata(folder / "metadata.json", settings_dict(analysis, view),
                                        input_files(analysis)))
+    if script:
+        written.append(export_script(analysis, view, folder / SCRIPT_NAME))
+    log.info("Exported %d files to %s", len(written), folder)
     return written
