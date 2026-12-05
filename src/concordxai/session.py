@@ -6,6 +6,7 @@ The tabs read from one Analysis object; only the Load and Settings tabs change i
 
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,6 +18,8 @@ from concordxai.core.diagnostics import model_performance
 from concordxai.core.explainers import explain_lime, explain_permutation, explain_shap
 from concordxai.core.explanation import Explanation
 from concordxai.io.loading import check_compatibility, load_dataset, load_model, prepare_data
+
+log = logging.getLogger(__name__)  # written to the log file once logging_config.setup_logging() runs
 
 METHODS = ["shap", "lime", "permutation"]
 METHOD_NAMES = {"shap": "SHAP", "lime": "LIME", "permutation": "Permutation"}
@@ -132,6 +135,8 @@ class Analysis:
         self.train_path = Path(train_path) if train_path else None
         self.performance = performance
         self.settings, self.data, self.runs = None, {}, {}
+        log.info("Loaded %s and %s (label %s, %d rows, %d features)", self.model_path.name, self.test_path.name,
+                 target, len(X), X.shape[1])
 
     # Numbers shown on the Load tab after a successful check.
     def summary(self) -> dict[str, str]:
@@ -163,6 +168,8 @@ class Analysis:
                                                             n_repeats=settings.n_repeats),
         }
 
+        log.info("Run started: %s", settings)
+        started = time.perf_counter()
         total = len(settings.methods) * settings.n_seeds
         done = 0
         runs: dict[str, list[Explanation]] = {}
@@ -171,6 +178,7 @@ class Analysis:
             runs[m] = []
             for seed in range(settings.n_seeds):
                 if cancelled():
+                    log.info("Run cancelled")
                     raise Cancelled
                 if progress:
                     text = f"Running {METHOD_NAMES[m]} — seed {seed + 1} of {settings.n_seeds}"
@@ -187,6 +195,7 @@ class Analysis:
             progress(total, total, "Finished")
 
         self.settings, self.data, self.runs = settings, data, runs
+        log.info("Run finished in %.0f s", time.perf_counter() - started)
         return runs
 
     # One line for the status bar, e.g. "3 methods × 5 seeds · 25 rows explained".

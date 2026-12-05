@@ -19,3 +19,9 @@ def files(tmp_path):
     X.iloc[:30].to_csv(tmp_path / "train.csv", index=False)
     joblib.dump(LogisticRegression().fit(X, y), tmp_path / "model.joblib")
     return tmp_path
+
+
+# The application log goes to a temporary folder during tests, never to the user's home folder.
+@pytest.fixture(autouse=True)
+def log_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONCORDXAI_LOG_DIR", str(tmp_path / "logs"))
