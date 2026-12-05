@@ -29,6 +29,8 @@ from concordxai.gui.settings_tab import SettingsTab
 from concordxai.gui.steps import LOAD, LOADED, NAMES, RUN, SETTINGS, STEPS, PreviewPage, ResultPage
 from concordxai.gui.style import Fonts
 from concordxai.report import ExportView
+from concordxai.recording import WorkflowRecorder
+from concordxai.script_export import export_script
 
 TABS = NAMES  # "1 Load", "2 Settings", ...
 FIRST_RESULT_TAB = 2
@@ -71,6 +73,7 @@ class App:
     def __init__(self, root: ttk.Window) -> None:
         self.root = root
         self.analysis = Analysis()
+        self.recorder = WorkflowRecorder()
         style.setup(root)
         root.title("ConcordXAI")
         root.geometry("1280x800")
@@ -131,6 +134,41 @@ class App:
         self.help_menu.add_command(label="What the metrics mean", command=lambda: self._show(*METRICS_HELP))
         self.help_menu.add_separator()
         self.help_menu.add_command(label="About ConcordXAI", command=lambda: self._show(*about()))
+        record_button = tk.Menubutton(
+            bar,
+            text="Recording",
+            font=Fonts.body,
+            fg=style.WHITE,
+            bg=style.HEADER,
+            activebackground="#374151",
+            activeforeground=style.WHITE,
+            relief="flat",
+            padx=12,
+            pady=6,
+            cursor="hand2",
+        )
+
+        self.record_menu = tk.Menu(record_button, tearoff=False)
+        self.record_menu.add_command(
+            label="Start Recording",
+            command=self.start_recording,
+        )
+        self.record_menu.add_command(
+            label="Stop Recording",
+            command=self.stop_recording,
+        )
+        self.record_menu.add_separator()
+        self.record_menu.add_command(
+            label="Export Python Script",
+            command=self.export_recording,
+        )
+        self.record_menu.add_command(
+            label="Clear Recording",
+            command=self.clear_recording,
+        )
+
+        record_button.configure(menu=self.record_menu)
+        record_button.pack(side="right", padx=(0, 8))
         button.configure(menu=self.help_menu)
         button.pack(side="right", padx=(0, 16))
 
@@ -180,9 +218,68 @@ class App:
 
     def set_status(self, text: str) -> None:
         self.status.configure(text=text)
+    
+    def start_recording(self) -> None:
+        self.recorder.start()
+        self.set_status("Recording started.")
+
+    def stop_recording(self) -> None:
+        self.recorder.stop()
+        count = len(self.recorder.get_events())
+        self.set_status(f"Recording stopped. {count} operations recorded.")
+
+    def export_recording(self) -> None:
+        if not self.recorder.get_events():
+            Messagebox.show_warning(
+                "There are no recorded operations to export.",
+                "Empty Recording",
+                parent=self.root,
+            )
+            return
+
+        from tkinter import filedialog
+
+        path = filedialog.asksaveasfilename(
+            parent=self.root,
+            title="Export Recorded Workflow",
+            defaultextension=".py",
+            filetypes=[("Python files", "*.py")],
+            initialfile="concordxai_workflow.py",
+        )
+
+        if not path:
+            return
+
+        try:
+            export_script(self.recorder.get_events(), path)
+            self.set_status("Python workflow script exported successfully.")
+            Messagebox.show_info(
+                "Your recorded workflow was exported successfully.",
+                "Export Complete",
+                parent=self.root,
+            )
+        except (OSError, ValueError) as exc:
+            Messagebox.show_error(
+                str(exc),
+                "Export Failed",
+                parent=self.root,
+            )
+
+    def clear_recording(self) -> None:
+        self.recorder.clear()
+        self.set_status("Recording cleared.")
+
 
     # New model and data: the old results no longer match.
     def loaded(self) -> None:
+        self.recorder.record(
+            "load",
+            model_path=str(self.analysis.model_path),
+            test_path=str(self.analysis.test_path),
+            train_path=str(self.analysis.train_path) if self.analysis.train_path else None,
+            target=self.analysis.target,
+        )
+
         self.settings_tab.refresh()
         self._update_steps()
         self.set_status(f"Loaded {self.analysis.model_path.name} and {self.analysis.test_path.name} · "
@@ -203,9 +300,21 @@ class App:
             self.set_status("No results yet · choose the settings and press Run.")
 
     def run_finished(self) -> None:
+        settings = self.analysis.settings
+
+        self.recorder.record(
+            "run",
+            methods=list(settings.methods),
+            n_seeds=settings.n_seeds,
+            n_background=settings.n_background,
+            n_explain=settings.n_explain,
+            k=settings.k,
+            n_repeats=settings.n_repeats,
+            class_index=settings.class_index,
+        )
+
         self._update_steps()
         self.set_status(f"Run finished · {self.analysis.run_description()}")
-
 
 def run() -> None:
     logger = setup_logging()
