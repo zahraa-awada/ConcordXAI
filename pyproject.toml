@@ -9,7 +9,23 @@ description = "Measure agreement between SHAP, LIME and permutation importance f
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
-authors = [{ name = "ConcordXAI team" }]
+authors = [
+    { name = "Zahraa Awada" },
+    { name = "Lynn Oueidat" },
+    { name = "Noor Falha" },
+]
+keywords = ["explainable AI", "XAI", "SHAP", "LIME", "permutation importance", "disagreement problem"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
     "numpy>=1.24",
     "pandas>=2.0",
@@ -19,11 +35,18 @@ dependencies = [
     "lime>=0.2.0.1",
     "matplotlib>=3.7",
     "joblib>=1.3",
+    "ttkbootstrap>=2.2,<3",  # the desktop application is the main interface; 2.x style names (e.g. "@light")
 ]
 
 [project.optional-dependencies]
-gui = ["ttkbootstrap>=2.2,<3"]  # the GUI uses the 2.x style names (e.g. "@light")
+gui = []  # kept so `pip install "concordxai[gui]"` and the CI command still work; the GUI is now included
 dev = ["pytest>=7.4", "pytest-cov>=4.1"]
+examples = ["python-calamine", "xlrd"]  # only to rebuild examples/ from the raw .xls file
+
+[project.urls]
+Homepage = "https://github.com/zahraa-awada/ConcordXAI"
+Issues = "https://github.com/zahraa-awada/ConcordXAI/issues"
+Changelog = "https://github.com/zahraa-awada/ConcordXAI/blob/main/CHANGELOG.md"
 
 [project.scripts]
 concordxai = "concordxai.cli:main"
