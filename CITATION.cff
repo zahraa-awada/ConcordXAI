@@ -4,14 +4,23 @@ title: "ConcordXAI: A desktop tool for measuring disagreement between post hoc e
 type: software
 version: 0.1.0
 license: MIT
-repository-code: "https://github.com/<zahraa-awada>/ConcordXAI"
+repository-code: "https://github.com/zahraa-awada/ConcordXAI"
+keywords:
+  - explainable AI
+  - disagreement problem
+  - SHAP
+  - LIME
+  - permutation importance
 authors:
-  - family-names: "<Awada>"
-    given-names: "<Zahraa>"
+  - family-names: "Awada"
+    given-names: "Zahraa"
     affiliation: "Lebanese American University"
-  - family-names: "<Falha>"
-    given-names: "<Noor>"
+  - family-names: "Oueidat"
+    given-names: "Lynn"
     affiliation: "Lebanese American University"
-  - family-names: "<Oueidat>"
-    given-names: "<Lynn>"
+  - family-names: "Falha"
+    given-names: "Noor"
     affiliation: "Lebanese American University"
+# to add on release day:
+# date-released: "2026-12-DD"
+# doi: "10.5281/zenodo.XXXXXXX"
