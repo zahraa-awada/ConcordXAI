@@ -21,6 +21,6 @@ authors:
   - family-names: "Falha"
     given-names: "Noor"
     affiliation: "Lebanese American University"
-# to add on release day:
-# date-released: "2026-12-DD"
-# doi: "10.5281/zenodo.XXXXXXX"
+
+date-released: "2026-12-07"
+doi: "10.5281/zenodo.24950943"
