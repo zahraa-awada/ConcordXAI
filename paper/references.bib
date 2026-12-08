@@ -1,31 +1,40 @@
+@inproceedings{grinsztajn2022,
+  author    = {Grinsztajn, L{\'e}o and Oyallon, Edouard and Varoquaux, Ga{\"e}l},
+  title     = {Why Do Tree-Based Models Still Outperform Deep Learning on Typical Tabular Data?},
+  booktitle = {Advances in Neural Information Processing Systems 35},
+  pages     = {507--520},
+  year      = {2022},
+  doi       = {10.52202/068431-0037}
+}
+
 @inproceedings{lundberg2017,
   author    = {Lundberg, Scott M. and Lee, Su-In},
   title     = {A Unified Approach to Interpreting Model Predictions},
   booktitle = {Advances in Neural Information Processing Systems 30},
+  pages     = {4765--4774},
   year      = {2017},
   doi       = {10.48550/arXiv.1705.07874}
 }
 
-
 @inproceedings{ribeiro2016,
   author    = {Ribeiro, Marco Tulio and Singh, Sameer and Guestrin, Carlos},
-  title     = {``Why Should {I} Trust You?'': Explaining the Predictions of Any Classifier},
-  booktitle = {Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining},
+  title     = {{``Why Should I Trust You?''}: Explaining the Predictions of Any Classifier},
+  booktitle = {Proceedings of the 22nd {ACM SIGKDD} International Conference on Knowledge Discovery and Data Mining},
+  pages     = {1135--1144},
   year      = {2016},
   doi       = {10.1145/2939672.2939778}
 }
-
 
 @article{breiman2001,
   author  = {Breiman, Leo},
   title   = {Random Forests},
   journal = {Machine Learning},
   volume  = {45},
+  number  = {1},
   pages   = {5--32},
   year    = {2001},
   doi     = {10.1023/A:1010933404324}
 }
-
 
 @article{fisher2019,
   author  = {Fisher, Aaron and Rudin, Cynthia and Dominici, Francesca},
@@ -36,17 +45,26 @@
   pages   = {1--81},
   year    = {2019}
 }
+
+@article{pedregosa2011,
+  author  = {Pedregosa, Fabian and Varoquaux, Ga{\"e}l and Gramfort, Alexandre and Michel, Vincent and Thirion, Bertrand and Grisel, Olivier and Blondel, Mathieu and Prettenhofer, Peter and Weiss, Ron and Dubourg, Vincent and Vanderplas, Jake and Passos, Alexandre and Cournapeau, David and Brucher, Matthieu and Perrot, Matthieu and Duchesnay, {\'E}douard},
+  title   = {Scikit-learn: Machine Learning in {Python}},
+  journal = {Journal of Machine Learning Research},
+  volume  = {12},
+  pages   = {2825--2830},
+  year    = {2011}
 }
 
+% ---- The disagreement problem ----
 
 @article{krishna2024,
   author  = {Krishna, Satyapriya and Han, Tessa and Gu, Alex and Wu, Steven and Jabbari, Shahin and Lakkaraju, Himabindu},
   title   = {The Disagreement Problem in Explainable Machine Learning: A Practitioner's Perspective},
   journal = {Transactions on Machine Learning Research},
   year    = {2024},
+  url     = {https://openreview.net/forum?id=jESY2WTZCe},
   doi     = {10.48550/arXiv.2202.01602}
 }
-
 
 @misc{neely2021,
   author = {Neely, Michael and Schouten, Stefan F. and Bleeker, Maurits J. R. and Lucic, Ana},
@@ -56,165 +74,78 @@
   doi    = {10.48550/arXiv.2105.03287}
 }
 
-
-@misc{hwang2026,
-  author = {Hwang, Hyunseung and Lee, Sungwon and Rosenblatt, Lucas and Stoyanovich, Julia and Whang, Steven Euijong},
-  title  = {Explanation Multiplicity in {SHAP}: Characterization and Assessment},
-  year   = {2026},
-  note   = {arXiv preprint},
-  doi    = {10.48550/arXiv.2601.12654}
+@inproceedings{kamp2023,
+  author    = {Kamp, Jonathan and Beinborn, Lisa and Fokkens, Antske},
+  title     = {Dynamic Top-k Estimation Consolidates Disagreement between Feature Attribution Methods},
+  booktitle = {Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing},
+  pages     = {6190--6197},
+  year      = {2023},
+  doi       = {10.18653/v1/2023.emnlp-main.379}
 }
 
-
-@misc{patel2026,
-  author = {Patel, Parv},
-  title  = {When Feature Representation Changes Local Explanations: A Controlled Comparison of {SHAP} and {LIME} under Numerical Discretization},
-  year   = {2026},
-  note   = {arXiv preprint},
-  doi    = {10.48550/arXiv.2611.21159}
+@inproceedings{laberge2024,
+  author    = {Laberge, Gabriel and Pequignot, Yann Batiste and Marchand, Mario and Khomh, Foutse},
+  title     = {Tackling the {XAI} Disagreement Problem with Regional Explanations},
+  booktitle = {Proceedings of the 27th International Conference on Artificial Intelligence and Statistics ({AISTATS})},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {238},
+  pages     = {2017--2025},
+  year      = {2024},
+  url       = {https://proceedings.mlr.press/v238/laberge24a.html}
 }
 
+@inproceedings{herbinger2026,
+  author    = {Herbinger, Julia and Laberge, Gabriel and Muschalik, Maximilian and Pequignot, Yann and Wright, Marvin N. and Fumagalli, Fabian},
+  title     = {{GRANITE}: A Generalized Regional Framework for Identifying Agreement in Feature-Based Explanations},
+  booktitle = {Proceedings of the 29th International Conference on Artificial Intelligence and Statistics ({AISTATS})},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {300},
+  pages     = {4888--4896},
+  year      = {2026},
+  url       = {https://proceedings.mlr.press/v300/herbinger26a.html}
+}
+
+@inproceedings{laberge2026,
+  author    = {Laberge, Gabriel and Ahmad, Ola},
+  title     = {Tackling the {XAI} Disagreement Problem with Adaptive Feature Grouping},
+  booktitle = {International Conference on Learning Representations ({ICLR})},
+  year      = {2026},
+  url       = {https://openreview.net/forum?id=RClKXngVN8}
+}
+
+@article{parashar2026,
+  author  = {Parashar, Gaurav and Chaudhary, Alka and Pandey, Dilkeshwar},
+  title   = {Quantifying Overall Agreement between Explanation Methods to Address the Disagreement Problem},
+  journal = {Evolutionary Intelligence},
+  volume  = {19},
+  number  = {1},
+  pages   = {27},
+  year    = {2026},
+  doi     = {10.1007/s12065-026-01145-y}
+}
+
+% ---- Stability of the explainers ----
 
 @article{hooker2021,
   author  = {Hooker, Giles and Mentch, Lucas and Zhou, Siyu},
   title   = {Unrestricted Permutation Forces Extrapolation: Variable Importance Requires at Least One More Model, or There Is No Free Variable Importance},
   journal = {Statistics and Computing},
+  volume  = {31},
+  number  = {6},
+  pages   = {82},
   year    = {2021},
   doi     = {10.1007/s11222-021-10057-z}
 }
 
-
 @article{strobl2008,
   author  = {Strobl, Carolin and Boulesteix, Anne-Laure and Kneib, Thomas and Augustin, Thomas and Zeileis, Achim},
   title   = {Conditional Variable Importance for Random Forests},
-  journal = {BMC Bioinformatics},
+  journal = {{BMC} Bioinformatics},
   volume  = {9},
   pages   = {307},
   year    = {2008},
   doi     = {10.1186/1471-2105-9-307}
 }
-
-
-@inproceedings{laberge2024,
-  author    = {Laberge, Gabriel and Pequignot, Yann and Marchand, Mario and Khomh, Foutse},
-  title     = {Tackling the {XAI} Disagreement Problem with Regional Explanations},
-  booktitle = {Proceedings of the 27th International Conference on Artificial Intelligence and Statistics (AISTATS)},
-  series    = {PMLR},
-  volume    = {238},
-  year      = {2024},
-  url       = {https://proceedings.mlr.press/v238/laberge24a/laberge24a.pdf}
-}
-
-
-@inproceedings{herbinger2026,
-  author    = {Herbinger, Julia and Laberge, Gabriel and Muschalik, Maximilian and Pequignot, Yann and Wright, Marvin N. and Fumagalli, Fabian},
-  title     = {{GRANITE}: A Generalized Regional Framework for Identifying Agreement in Feature-Based Explanations},
-  booktitle = {Proceedings of the 29th International Conference on Artificial Intelligence and Statistics (AISTATS)},
-  series    = {PMLR},
-  volume    = {300},
-  year      = {2026},
-  doi       = {10.48550/arXiv.2601.22771}
-}
-
-
-@inproceedings{laberge2026,
-  author    = {Laberge, Gabriel and Ahmad, Ola},
-  title     = {Tackling the {XAI} Disagreement Problem with Adaptive Feature Grouping},
-  booktitle = {International Conference on Learning Representations (ICLR)},
-  year      = {2026},
-  url       = {https://openreview.net/forum?id=RClKXngVN8}
-}
-
-
-@misc{mitra2023xaisuite,
-  author = {Mitra, Shreyan and Gilpin, Leilani},
-  title  = {The {XAISuite} Framework and the Implications of Explanatory System Dissonance},
-  year   = {2023},
-  note   = {arXiv preprint},
-  doi    = {10.48550/arXiv.2304.08499}
-}
-
-
-@misc{mitra2023metric,
-  author = {Mitra, Shreyan and Gilpin, Leilani},
-  title  = {A Novel Post-Hoc Explanation Comparison Metric and Applications},
-  year   = {2023},
-  note   = {arXiv preprint},
-  doi    = {10.48550/arXiv.2311.10811}
-}
-
-
-@misc{yang2022omnixai,
-  author = {Yang, Wenzhuo and Le, Hung and Savarese, Silvio and Hoi, Steven},
-  title  = {{OmniXAI}: A Library for Explainable {AI}},
-  year   = {2022},
-  note   = {arXiv preprint},
-  doi    = {10.48550/arXiv.2206.01612}
-}
-
-
-@article{baniecki2021dalex,
-  author  = {Baniecki, Hubert and Kretowicz, Wojciech and Piatyszek, Piotr and Wisniewski, Jakub and Biecek, Przemyslaw},
-  title   = {dalex: Responsible Machine Learning with Interactive Explainability and Fairness in {Python}},
-  journal = {Journal of Machine Learning Research},
-  volume  = {22},
-  number  = {214},
-  year    = {2021},
-  doi     = {10.48550/arXiv.2012.14406}
-}
-
-
-@misc{orange3explain,
-  title        = {{Orange3-Explain}: Orange add-on for explanatory {AI}},
-  howpublished = {\url{https://orange3-explain.readthedocs.io/en/latest/}},
-  note         = {[version and access date]}
-}
-
-
-@misc{abarca2026,
-  author = {Abarca, Natalia and Carvallo, Andr{\'e}s and L{\'o}pez Moncada, Claudia and Bravo-Marquez, Felipe},
-  title  = {Explaining {AI} Without Code: A User Study on Explainable {AI}},
-  year   = {2026},
-  note   = {arXiv preprint},
-  doi    = {10.48550/arXiv.2602.11159}
-}
-
-
-@inproceedings{agarwal2022openxai,
-  author    = {Agarwal, Chirag and Krishna, Satyapriya and Saxena, Eshika and Pawelczyk, Martin and Johnson, Nari and Puri, Isha and Zitnik, Marinka and Lakkaraju, Himabindu},
-  title     = {{OpenXAI}: Towards a Transparent Evaluation of Model Explanations},
-  booktitle = {Advances in Neural Information Processing Systems 35, Datasets and Benchmarks Track},
-  year      = {2022},
-  doi       = {10.48550/arXiv.2206.11104}
-}
-
-
-@inproceedings{kamp2023,
-  author    = {Kamp, Jonathan and Beinborn, Lisa and Fokkens, Antske},
-  title     = {Dynamic Top-k Estimation Consolidates Disagreement between Feature Attribution Methods},
-  booktitle = {Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing},
-  year      = {2023},
-  doi       = {10.18653/v1/2023.emnlp-main.379}
-}
-
-
-@misc{mik,
-  author       = {{Muhtasim-Munif-Fahim}},
-  title        = {model-interpretability-kit},
-  year         = {2026},
-  howpublished = {\url{https://github.com/Muhtasim-Munif-Fahim/model-interpretability-kit}},
-  note         = {GitHub repository, version 0.1.0}
-}
-
-
-@inproceedings{grinsztajn2022,
-  author    = {Grinsztajn, L{\'e}o and Oyallon, Edouard and Varoquaux, Ga{\"e}l},
-  title     = {Why Do Tree-Based Models Still Outperform Deep Learning on Typical Tabular Data?},
-  booktitle = {Advances in Neural Information Processing Systems 35},
-  year      = {2022},
-  doi       = {10.52202/068431-0037}
-}
-
 
 @article{visani2022,
   author  = {Visani, Giorgio and Bagli, Enrico and Chesani, Federico and Poluzzi, Alessandro and Capuzzo, Davide},
@@ -227,22 +158,90 @@
   doi     = {10.1080/01605682.2020.1865846}
 }
 
-
-@article{parashar2026,
-  author  = {Parashar, Gaurav and Chaudhary, Alka and Pandey, Dilkeshwar},
-  title   = {Quantifying Overall Agreement between Explanation Methods to Address the Disagreement Problem},
-  journal = {Evolutionary Intelligence},
-  volume  = {19},
-  pages   = {27},
-  year    = {2026},
-  doi     = {10.1007/s12065-026-01145-y}
+@misc{hwang2026,
+  author = {Hwang, Hyunseung and Lee, Seungeun and Rosenblatt, Lucas and Whang, Steven Euijong and Stoyanovich, Julia},
+  title  = {Explanation Multiplicity in {SHAP}: Characterization and Assessment},
+  year   = {2026},
+  note   = {arXiv preprint},
+  doi    = {10.48550/arXiv.2601.12654}
 }
 
+@misc{patel2026,
+  author = {Patel, Parv},
+  title  = {When Feature Representation Changes Local Explanations: A Controlled Comparison of {SHAP} and {LIME} under Numerical Discretization},
+  year   = {2026},
+  note   = {arXiv preprint},
+  doi    = {10.48550/arXiv.2611.21159}
+}
+
+% ---- Related software ----
+
+@misc{yang2022omnixai,
+  author = {Yang, Wenzhuo and Le, Hung and Savarese, Silvio and Hoi, Steven},
+  title  = {{OmniXAI}: A Library for Explainable {AI}},
+  year   = {2022},
+  note   = {arXiv preprint},
+  doi    = {10.48550/arXiv.2206.01612}
+}
+
+@article{baniecki2021dalex,
+  author  = {Baniecki, Hubert and Kretowicz, Wojciech and Pi{\k{a}}tyszek, Piotr and Wi{\'s}niewski, Jakub and Biecek, Przemys{\l}aw},
+  title   = {dalex: Responsible Machine Learning with Interactive Explainability and Fairness in {Python}},
+  journal = {Journal of Machine Learning Research},
+  volume  = {22},
+  number  = {214},
+  pages   = {1--7},
+  year    = {2021},
+  doi     = {10.48550/arXiv.2012.14406}
+}
+
+@misc{orange3explain,
+  author       = {{Bioinformatics Laboratory, FRI UL}},
+  title        = {{Orange3-Explain}: {Orange} Add-on for Explanatory {AI}},
+  year         = {2026},
+  howpublished = {\url{https://pypi.org/project/orange3-explain/}},
+  note         = {Version 0.6.11, accessed 6 December 2026}
+}
+
+@misc{abarca2026,
+  author = {Abarca, Natalia and Carvallo, Andr{\'e}s and L{\'o}pez Moncada, Claudia and Bravo-Marquez, Felipe},
+  title  = {Explaining {AI} Without Code: A User Study on Explainable {AI}},
+  year   = {2026},
+  note   = {arXiv preprint},
+  doi    = {10.48550/arXiv.2602.11159}
+}
+
+@inproceedings{agarwal2022openxai,
+  author    = {Agarwal, Chirag and Ley, Dan and Krishna, Satyapriya and Saxena, Eshika and Pawelczyk, Martin and Johnson, Nari and Puri, Isha and Zitnik, Marinka and Lakkaraju, Himabindu},
+  title     = {{OpenXAI}: Towards a Transparent Evaluation of Model Explanations},
+  booktitle = {Advances in Neural Information Processing Systems 35, Datasets and Benchmarks Track},
+  year      = {2022},
+  doi       = {10.48550/arXiv.2206.11104}
+}
+
+@misc{mik,
+  author       = {{Muhtasim-Munif-Fahim}},
+  title        = {model-interpretability-kit},
+  year         = {2026},
+  howpublished = {\url{https://github.com/Muhtasim-Munif-Fahim/model-interpretability-kit}},
+  note         = {{GitHub} repository, version 0.1.0}
+}
+
+@article{solunke2024,
+  author  = {Solunke, Parikshit and Guardieiro, Vitoria and Rulff, Jo{\~a}o and Xenopoulos, Peter and Chan, Gromit Yeuk-Yin and Barr, Brian and Nonato, Luis Gustavo and Silva, Claudio},
+  title   = {{MOUNTAINEER}: Topology-Driven Visual Analytics for Comparing Local Explanations},
+  journal = {{IEEE} Transactions on Visualization and Computer Graphics},
+  volume  = {30},
+  number  = {12},
+  pages   = {7763--7775},
+  year    = {2024},
+  doi     = {10.1109/TVCG.2024.3418653}
+}
 
 @article{silva2025,
   author  = {Silva, Priscylla and Guardieiro, Vitoria and Barr, Brian and Silva, Claudio and Nonato, Luis Gustavo},
   title   = {Visagreement: Visualizing and Exploring Explanations (Dis)Agreement},
-  journal = {IEEE Transactions on Visualization and Computer Graphics},
+  journal = {{IEEE} Transactions on Visualization and Computer Graphics},
   volume  = {31},
   number  = {10},
   pages   = {7862--7875},
@@ -250,11 +249,66 @@
   doi     = {10.1109/TVCG.2025.3558074}
 }
 
+@misc{mitra2023xaisuite,
+  author = {Mitra, Shreyan and Gilpin, Leilani},
+  title  = {The {XAISuite} Framework and the Implications of Explanatory System Dissonance},
+  year   = {2023},
+  note   = {arXiv preprint},
+  doi    = {10.48550/arXiv.2304.08499}
+}
 
-@article{solunke2024,
-  author  = {Solunke, Parikshit and Guardieiro, Vitoria and Rulff, Jo{\~a}o and Xenopoulos, Peter and Chan, Gromit Yeuk-Yin and Barr, Brian and Nonato, Luis Gustavo and Silva, Claudio},
-  title   = {{MOUNTAINEER}: Topology-Driven Visual Analytics for Comparing Local Explanations},
-  journal = {IEEE Transactions on Visualization and Computer Graphics},
-  year    = {2024},
-  doi     = {10.1109/TVCG.2024.3418653}
+@misc{mitra2023metric,
+  author = {Mitra, Shreyan and Gilpin, Leilani},
+  title  = {A Novel Post-Hoc Explanation Comparison Metric and Applications},
+  year   = {2023},
+  note   = {arXiv preprint},
+  doi    = {10.48550/arXiv.2311.10811}
+}
+
+% ---- Datasets of the illustrative examples (UCI, CC BY 4.0) ----
+
+@misc{wolberg1993breast,
+  author       = {Wolberg, William and Mangasarian, Olvi and Street, Nick and Street, W.},
+  title        = {Breast Cancer {Wisconsin} ({Diagnostic})},
+  year         = {1993},
+  howpublished = {{UCI} Machine Learning Repository},
+  doi          = {10.24432/C5DW2B}
+}
+
+@misc{yeh2009default,
+  author       = {Yeh, I-Cheng},
+  title        = {Default of Credit Card Clients},
+  year         = {2009},
+  howpublished = {{UCI} Machine Learning Repository},
+  doi          = {10.24432/C55S3H}
+}
+
+@misc{realinho2021dropout,
+  author       = {Realinho, Valentim and Vieira Martins, M{\'o}nica and Machado, Jorge and Baptista, Lu{\'\i}s},
+  title        = {Predict Students' Dropout and Academic Success},
+  year         = {2021},
+  howpublished = {{UCI} Machine Learning Repository},
+  doi          = {10.24432/C5MC89}
+}
+
+@misc{concordxai2026,
+  author       = {Awada, Zahraa and Oueidat, Lynn and Falha, Noor},
+  title        = {{ConcordXAI}: A desktop tool for measuring disagreement between post hoc explanations},
+  year         = {2026},
+  howpublished = {Zenodo},
+  note         = {Version 0.1.0},
+  doi          = {10.5281/zenodo.24950943}
+}
+
+
+
+@incollection{brooke1996,
+  author    = {Brooke, John},
+  title     = {{SUS}: A ``quick and dirty'' usability scale},
+  booktitle = {Usability Evaluation in Industry},
+  editor    = {Jordan, Patrick W. and Thomas, B. and McClelland, Ian L. and Weerdmeester, Bernard},
+  publisher = {Taylor \& Francis},
+  address   = {London},
+  year      = {1996},
+  pages     = {189--194}
 }

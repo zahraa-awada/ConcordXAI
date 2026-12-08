@@ -13,16 +13,17 @@
 
 \documentclass[preprint,12pt, a4paper]{elsarticle}
 
-\usepackage{amssymb}
 \usepackage{hyperref}
 \setlength{\parindent}{0pt}
 \usepackage{amsmath}
 \usepackage{array}
+\usepackage{amssymb}
 \usepackage{tabularx}
 \usepackage{booktabs}
 \usepackage{makecell}
 \usepackage{listings}
 \usepackage{xcolor}
+\usepackage{float}
 \lstset{language=Python, basicstyle=\ttfamily\small,
   keywordstyle=\color{blue!60!black}, stringstyle=\color{green!40!black},
   frame=single, breaklines=true, columns=fullflexible}
@@ -40,15 +41,18 @@
 
 \title{\tool: A desktop tool for measuring disagreement between post hoc explanations}
 
-\author[aff1]{[Author 1]\corref{cor1}}
-\ead{[email]}
-\author[aff1]{[Author 2]}
-\author[aff1]{[Author 3]}
+\author{Zahraa Awada}
+\author{Lynn Oueidat}
+\author{Noor Falha}
+\author{Seifedine Kadry\corref{cor1}}
+\ead{seifedine.kadry@lau.edu.lb}
 \cortext[cor1]{Corresponding author}
-\address[aff1]{Department of Computer Science and Mathematics, Lebanese American University, Beirut, Lebanon}
+\address{Department of Computer Science and Mathematics, Lebanese American University, Beirut, Lebanon}
 
-%% Abstract add at the end
+\begin{abstract} 
+Post hoc feature attribution methods such as SHAP, LIME, and permutation importance often rank features differently when applied to the same model, and users lack a standardized way to judge whether this disagreement is meaningful. This work presents \tool, an open-source Python desktop application that computes the three methods for a user's trained scikit-learn classifier and quantifies their agreement using the six standard metrics of the disagreement literature. Each method is repeated across random seeds, and its agreement with itself serves as a noise baseline that separates genuine disagreement from sampling noise. \tool\ also flags correlated features and weak models as likely causes of disagreement, and exports each analysis as a report and a Python script, without requiring any programming. Three case studies illustrate how the tool indicates which parts of an explanation can be reported with confidence.
 
+\end{abstract}
 
 \begin{keyword}
 explainable AI \sep disagreement problem \sep feature attribution \sep SHAP \sep LIME \sep permutation importance
@@ -57,35 +61,69 @@ explainable AI \sep disagreement problem \sep feature attribution \sep SHAP \sep
 \end{frontmatter}
 
 %\linenumbers
+\section*{Required Metadata}
+\label{sec:metadata}
 
+\section*{Current code version}
 
+\begin{table}[H]
+\small
+\begin{tabular}{|l|p{4.6cm}|p{7.2cm}|}
+\hline
+\textbf{Nr.} & \textbf{Code metadata description} & \textbf{Metadata} \\
+\hline
+C1 & Current code version & v0.1.0 \\
+\hline
+C2 & Permanent link to code/repository used for this code version & \url{https://github.com/zahraa-awada/ConcordXAI} \\
+\hline
+C3 & Permanent link to Reproducible Capsule & \url{https://github.com/zahraa-awada/ConcordXAI/tree/v0.1.0/examples} \\
+\hline
+C4 & Permanent software archive (Zenodo DOI) & \url{https://doi.org/10.5281/zenodo.24950943} \\ 
+\hline
+C5 & Legal Code License & MIT License \\
+\hline
+C6 & Code versioning system used & Git \\
+\hline
+C7 & Software code languages, tools, and services used & Python; scikit-learn; SHAP; LIME; NumPy; pandas; SciPy; Matplotlib; Tkinter (ttkbootstrap) \\
+\hline
+C8 & Compilation requirements, operating environments \& dependencies & Python 3.10 or later; tested on Windows and Linux operating systems; dependencies listed in \texttt{pyproject.toml} \\
+\hline
+C9 & Link to developer documentation/manual & README: \url{https://github.com/zahraa-awada/ConcordXAI} \\
+\hline
+C10 & Support email for questions & {zahraa.awada04@lau.edu} \\
+\hline
+\end{tabular}
+\caption{Code metadata}
+\label{tab:metadata}
+\end{table}
 \section{Motivation and significance}
 \label{sec:motivation}
 
-Machine learning models are increasingly used to support decisions in high-stakes domains such as credit scoring, medical diagnosis, and security monitoring, where users must understand which inputs drive a prediction before they can trust it. Since the models that perform best on tabular data, such as random forests and gradient-boosted trees~\cite{grinsztajn2022}, are not interpretable by design, practitioners rely on post hoc feature attribution methods to explain them. Three of the most widely used are SHAP, which assigns each feature its Shapley value with respect to the model's output~\cite{lundberg2017}; LIME, which fits a sparse linear surrogate around a single prediction~\cite{ribeiro2016}; and permutation feature importance, which measures how much a model's error increases when the values of one feature are shuffled~\cite{breiman2001,fisher2019}. Practitioners commonly apply several of these methods to the same model~\cite{krishna2024}. Yet, they frequently rank features differently, and a user who relies on a single method has no way of knowing whether a different method would have told a different story.
+Machine learning models are increasingly used to support decisions in high-stakes domains such as credit scoring, medical diagnosis, and academic support, where users must understand which inputs drive a prediction before they can trust it. Since the models that perform best on tabular data, such as random forests and gradient-boosted trees~\cite{grinsztajn2022}, are not interpretable by design, practitioners rely on post hoc feature attribution methods to explain them. Three of the most widely used are SHAP, which assigns each feature its Shapley value with respect to the model's output~\cite{lundberg2017}; LIME, which fits a sparse linear surrogate around a single prediction~\cite{ribeiro2016}; and permutation feature importance, which measures how much a model's error increases when the values of one feature are shuffled~\cite{breiman2001,fisher2019}. Practitioners commonly apply several of these methods to the same model~\cite{krishna2024}. Yet, these methods frequently rank features differently, and a user who relies on a single method has no way of knowing whether a different method would have told a different story.
 
-This phenomenon, known as the disagreement problem, was characterized by Krishna et al.~\cite{krishna2024}, who found that 84\% of 25 interviewed data scientists frequently encounter conflicting explanations and that most resolve them with personal preferences, such as relying on a preferred method or subjective judgment, or remain unsure how to resolve them. In their experiments on tabular data, 14 of 15 pairs of explanation methods showed a negative average rank correlation for a neural network trained on COMPAS. Part of this disagreement is expected, since permutation importance measures a feature's effect on predictive performance, whereas SHAP and LIME attribute individual predictions. However, three issues make the disagreement difficult to interpret in practice. First, the methods react differently to properties of the data and the model. To expand, correlated features cause permutation importance to evaluate the model on unrealistic inputs~\cite{hooker2021,strobl2008}, and when features influence the prediction jointly rather than independently, each method divides their contribution differently~\cite{laberge2024}. Second, LIME and Kernel SHAP are stochastic estimators (rely on random sampling), so the same method can return different explanations across random seeds~\cite{visani2022,hwang2026,patel2026}, and an observed difference between two methods may simply reflect this sampling noise. Third, the tools that measure agreement either require programming or rely on a single custom measure between two methods, leaving practitioners and domain experts without programming experience unable to perform a standardized check before reporting an explanation.
+This phenomenon, known as the disagreement problem, was characterized by Krishna et al.~\cite{krishna2024}, who found that 84\% of 25 interviewed data scientists frequently encounter conflicting explanations and that most resolve them with personal preferences, such as relying on a preferred method or subjective judgment, or remain unsure how to resolve them. In their experiments on tabular data, 14 of 15 pairs of explanation methods showed a negative average rank correlation for a neural network trained on COMPAS. Part of this disagreement is expected, since permutation importance measures a feature's effect on predictive performance, whereas SHAP and LIME attribute individual predictions. However, three issues make the disagreement difficult to interpret in practice. First, the methods react differently to properties of the data and the model. To expand, correlated features cause permutation importance to evaluate the model on unrealistic inputs~\cite{hooker2021,strobl2008}, and when features influence the prediction jointly rather than independently, each method divides their contribution differently~\cite{laberge2024}. Second, LIME and Kernel SHAP are stochastic estimators that rely on random sampling, and permutation importance relies on random shuffles, so the same method can return different explanations across random seeds~\cite{visani2022,hwang2026,patel2026}, and an observed difference between two methods may simply reflect this noise. Third, the tools that measure agreement either require programming or rely on a single custom measure between two methods, leaving practitioners and domain experts without programming experience unable to perform a standardized check before reporting an explanation.
 
-To address these limitations, this work presents ConcordXAI, an open-source Python desktop application that computes SHAP, LIME, and permutation importance for the same tabular classifier and measures how far they agree. Agreement is quantified using the six metrics introduced by Krishna et al.~\cite{krishna2024}, which compare the top-ranked features, their order, and their signs, at both the global and the instance level. To separate genuine disagreement from sampling noise, each stochastic method is repeated across several random seeds, and its agreement with itself serves as a baseline against which the agreement between methods is compared, adapting the seed-noise floor proposed by Patel~\cite{patel2026}. The application also flags strongly correlated features as a likely source of disagreement and exports each analysis as a reproducible report. A user loads a trained scikit-learn model with its dataset, runs the three methods, and inspects where and by how much they agree, without writing code.
+To address these limitations, this work presents ConcordXAI, an open-source Python desktop application that computes SHAP, LIME, and permutation importance for the same tabular classifier and measures how far they agree. Agreement is quantified using the six metrics introduced by Krishna et al.~\cite{krishna2024}, which compare the top-ranked features and their order at both the global and the instance level. 
+
+To separate genuine disagreement from sampling noise, each stochastic method is repeated across several random seeds, and its agreement with itself serves as a baseline against which the agreement between methods is compared, adapting the seed-noise floor proposed by Patel~\cite{patel2026}. The application also flags strongly correlated features as a likely source of disagreement and exports each analysis as a reproducible report. A user loads a trained scikit-learn model with its dataset, runs the three methods, and inspects where and by how much they agree, without writing code.
 
 The main contributions of this work are as follows.
 \begin{itemize}
 \item To the best of the authors' knowledge, ConcordXAI is the first no-code desktop tool that quantifies the agreement between SHAP, LIME, and permutation importance using the standard metrics of the disagreement literature.
 \item We introduce a seed-noise baseline that compares the agreement between two methods with each method's own run-to-run variation, allowing users to distinguish real disagreement from the stochasticity of the explainers.
-\item We provide diagnostics that link disagreement to its known causes, including correlated features and model performance. Every action in the interface is logged to an executable Python script for reproducibility, and the analysis core can be used independently of the graphical interface through a Python API and a command-line interface.
+\item We provide diagnostics that link disagreement to its known causes, including correlated features and model performance. Each analysis can be exported as an executable Python script that reproduces it, and the analysis core can be used independently of the graphical interface through a Python API and a command-line interface.
+
 \end{itemize}
 
 \subsection{Related work}
+The disagreement between explanation methods has been studied empirically and theoretically. Krishna et al.~\cite{krishna2024} formalized six agreement metrics and showed through practitioner interviews and experiments on tabular, text, and image data that disagreement is frequent. Neely et al.~\cite{neely2021} reported low agreement between attribution methods on text classification models, and Kamp et al.~\cite{kamp2023} showed that the number of top features $k$ affects measured agreement. Laberge et al.~\cite{laberge2024} proved that SHAP, partial dependence, and permutation importance agree when the model is additive, identifying feature interactions as a main cause of disagreement, and later work reduced disagreement through regional explanations~\cite{herbinger2026}, feature grouping~\cite{laberge2026}, or a faithfulness-weighted consensus of LIME and SHAP~\cite{parashar2026}. Hwang et al.~\cite{hwang2026} showed that repeated SHAP runs on the same model and instance can return different top features, and Patel~\cite{patel2026} proposed comparing any change in an explanation with the explainer's own seed-to-seed variation.
 
-The disagreement between explanation methods has been studied empirically and theoretically. Krishna et al.~\cite{krishna2024} formalized six agreement metrics and showed through practitioner interviews and experiments on tabular, text, and image data that disagreement is frequent. Neely et al.~\cite{neely2021} compared attribution methods on text classification models using Kendall's $\tau$ and reported low agreement across methods and architectures. Kamp et al.~\cite{kamp2023} showed that the choice of the number of top features $k$ affects measured agreement and proposed estimating $k$ dynamically. Laberge et al.~\cite{laberge2024} proved that SHAP, partial dependence, and permutation importance agree when the model is additive, identifying feature interactions as a main cause of disagreement, and later work reduced disagreement by explaining models within regions of the input space~\cite{herbinger2026} or by grouping interacting features~\cite{laberge2026}, while Parashar et al.~\cite{parashar2026} measured the agreement between LIME and SHAP within clusters of similar instances and combined them into a faithfulness-weighted consensus. Hwang et al.~\cite{hwang2026} showed that repeated SHAP runs on the same model and instance can return different top features, and Patel~\cite{patel2026} proposed comparing any change in an explanation with the explainer's own seed-to-seed variation.
-
-On the software side, several open-source toolkits compute more than one explanation method for the same model. OmniXAI~\cite{yang2022omnixai} provides SHAP, LIME, and permutation explanations through a web dashboard, and dalex~\cite{baniecki2021dalex} integrates permutation importance, Shapley values, and LIME with an interactive dashboard for model comparison. Among no-code tools, Orange3-Explain~\cite{orange3explain} adds explanation widgets to the Orange desktop environment, and DashAI~\cite{abarca2026} offers permutation importance, Kernel SHAP, and partial dependence in a graphical toolbox evaluated with 20 users. Closer to this work, OpenXAI~\cite{agarwal2022openxai} implements the metrics of Krishna et al. to benchmark explanations against a known ground truth, and model-interpretability-kit~\cite{mik} provides the same metrics in a NumPy library with a command-line interface. Mountaineer~\cite{solunke2024} compares local explanations in Jupyter notebooks through topological summaries, and Visagreement~\cite{silva2025} provides a web-based interface that applies four of the metrics of Krishna et al. to explanations of PyTorch models computed with Captum. XAISuite~\cite{mitra2023xaisuite} offers a Tkinter interface that trains a model from a list of scikit-learn estimators and compares explainers through correlation, while its later library version adds a custom similarity measure~\cite{mitra2023metric}.
-
+On the software side, OmniXAI~\cite{yang2022omnixai} and dalex~\cite{baniecki2021dalex} compute SHAP, LIME, and permutation importance for the same model and present them in interactive dashboards. Among no-code tools, Orange3-Explain~\cite{orange3explain} adds explanation widgets to the Orange desktop environment, and DashAI~\cite{abarca2026} offers permutation importance and Kernel SHAP in a graphical toolbox evaluated with 20 users. Closer to this work, OpenXAI~\cite{agarwal2022openxai} implements the metrics of Krishna et al. to benchmark explanations against a known ground truth, and model-interpretability-kit~\cite{mik} provides them in a NumPy library with a command-line interface. Mountaineer~\cite{solunke2024} compares local explanations in Jupyter notebooks through topological summaries, Visagreement~\cite{silva2025} applies four of the metrics to explanations of PyTorch models in a web interface, and XAISuite~\cite{mitra2023xaisuite,mitra2023metric} offers a Tkinter interface that trains a model from a list of scikit-learn estimators and compares explainers through correlation and a custom similarity measure.
 \subsection{Research gap}
 
 Existing explanation toolkits present several methods side by side but leave the comparison to the user, without quantifying how far the methods agree~\cite{yang2022omnixai,baniecki2021dalex}. The tools that do measure agreement are research libraries that require programming~\cite{agarwal2022openxai,mik,solunke2024,silva2025}, apply the metrics to ground-truth benchmarking rather than to comparing methods with each other~\cite{agarwal2022openxai}, or rely on a single similarity measure between two methods, computed on models trained within the tool rather than on a user's own trained model~\cite{mitra2023xaisuite}. Moreover, none of them accounts for the run-to-run variation of stochastic explainers, which recent work identifies as necessary to interpret any observed difference~\cite{hwang2026,patel2026}. As illustrated in Table~\ref{tab:comparison}, no existing tool combines a no-code interface that accepts a user's trained model, the three most widely used attribution methods, the standard agreement metrics, and a noise baseline. ConcordXAI addresses this gap by bringing these components together in a single offline desktop application.
 
-\begin{table}[h!]
+\begin{table}[H]
 \caption{Qualitative comparison of ConcordXAI with related software. \yes\ = supported, \no\ = not supported, \prt\ = partial.}
 \label{tab:comparison}
 \scriptsize
@@ -110,7 +148,228 @@ XAISuite~\cite{mitra2023xaisuite} & \yes & \yes & \yes & \yes & \no & \yes & \no
 \end{table}
 
 
-%% References
+\section{Software description}
+\label{sec:software}
+
+\subsection{Software architecture}
+\label{sec:architecture}
+
+\tool\ is organized around a shared analysis session and five components that operate on it, as illustrated in Fig.~\ref{fig:architecture}. The session holds the loaded model and data, the chosen settings, and the results of the last run, while each component performs one stage of the analysis: loading and checking the inputs, computing the explanations, comparing them with the agreement metrics, evaluating the comparison against the seed-noise baseline, and exporting the results. The components do not exchange data directly. Instead, each one reads its inputs from the session and stores its outputs in it. Therefore, a change made at one stage, such as loading a different model, is reflected in every stage that follows, and the same session can be driven by the desktop application, the command line, or a Python script.
+
+The analysis itself does not depend on the graphical interface and is tested separately from it. Moreover, the three methods return their results in the same form, consisting of the attributions of one method for one run together with the feature names, the random seed, and the settings used. As a result, the metrics, the plots, and the exported tables apply to any pair of methods. In the desktop application, built with ttkbootstrap on top of Tkinter, the five stages are presented as eight steps, where the explanation stage is divided into Settings and Results, and the comparison stage into Agreement, Local, and Diagnostics. Since repeating the methods across several seeds can take minutes, the analysis runs in the background, so that the window remains responsive, the run can be cancelled, and the remaining time is displayed.
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\textwidth]{fig1_architecture.png}
+\caption{Overview of \tool. Each of the five stages reads from and writes to one shared analysis session.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Loading the model and data}
+In the Load step, the user provides a trained scikit-learn classifier saved with joblib or pickle, a labeled test set, and, optionally, the training set, both as CSV files. The test set is required since permutation importance and the model's performance are computed on labeled data the model has not seen, whereas the training set, when provided, serves as the reference data for SHAP and LIME. Once the test set is selected, the likely label column is preselected, and the user can change it.
+
+When the user presses Check, the inputs are validated before any analysis is run. The model must be trained and provide predicted probabilities, the datasets must contain the features the model was trained on, all numeric and with no missing values, and every label must be a class the model can predict. If a check fails, the cause is reported in plain language, such as the names of the missing columns, and the previously loaded inputs are kept. Otherwise, the application summarizes the loaded data and reports the model's accuracy, balanced accuracy, and F1 score next to the majority baseline (Fig.~\ref{fig:load}), warning the user when the model barely exceeds this baseline (Section~\ref{sec:diagnostics}). Since joblib and pickle files can run arbitrary code when opened, users should only load model files from trusted sources.
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig2_load.png}
+\caption{The Load step, showing the uploaded model and datasets with the preselected label column (left) and the summary of the loaded data with the model's performance against the majority baseline (right).}
+\label{fig:load}
+\end{figure}
+
+\subsection{Explaining the model}
+In the Settings step, the user selects the methods to compare and adjusts their settings: the number of random seeds, the number of instances to explain, the size of the reference sample used by SHAP, the number of top features $k$ used by the agreement metrics, and the number of times each feature is shuffled by permutation importance. Each method is then run once per seed. SHAP is computed with Kernel SHAP~\cite{lundberg2017}, which applies to any classifier, while LIME~\cite{ribeiro2016} fits a local linear model around each explained instance. Both explain the predicted probability of the same class and are configured to keep every feature, so that their attributions can be compared feature by feature. Permutation importance~\cite{breiman2001,fisher2019} is computed with scikit-learn~\cite{pedregosa2011} on the labeled test data, and importances that are negative by chance are set to zero. Since SHAP and LIME explain individual predictions whereas permutation importance describes the model as a whole, the attributions of SHAP and LIME are also averaged in absolute value across the explained instances, which gives a global importance per feature for all three methods.
+
+The Results step then presents what each method finds on its own, before any comparison is made (Fig.~\ref{fig:results}). A sortable table lists the importance and rank of every feature under each method, and the user can display a bar chart of a method's most important features, the SHAP summary plot, or the explanation of a single instance.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig3_results.png}
+\caption{The Results step, showing the importance and rank of each feature under SHAP, LIME, and permutation importance (left) and the SHAP summary plot of the explained instances (right).}
+\label{fig:results}
+\end{figure}
+
+\subsection{Comparing the explanations}
+
+The explanations are compared at the global level, at the level of individual instances, and against known causes of disagreement.
+
+\subsubsection{Agreement between methods}
+\label{sec:agreement}
+
+The Agreement step compares the global feature rankings of the three methods in pairs: SHAP--LIME, SHAP--permutation importance, and LIME--permutation importance, using the importance of each method averaged over the seeds. Agreement is measured with the six metrics introduced by Krishna et al.~\cite{krishna2024}, summarized in Table~\ref{tab:metrics}. The first four compare the $k$ most important features of two explanations, while the last two compare the ranking of all features. Since global importances are all positive, the two metrics that consider signs are used only in the Local step. The step displays the rank of each feature under every method, where a long line marks a feature the methods rank differently, together with a heatmap of the selected metric for every pair of methods and a table of all four metrics (Fig.~\ref{fig:agreement}).
+
+\begin{table}[H]
+\caption{Agreement metrics of Krishna et al.~\cite{krishna2024} used in \tool. All metrics range from 0 to 1, except the rank correlation, which ranges from $-1$ to 1.}
+\label{tab:metrics}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm} X c}
+\toprule
+Metric & Fraction of\ldots & Level \\
+\midrule
+Feature agreement & top-$k$ features that both explanations select & Global, local \\
+Rank agreement & top-$k$ positions occupied by the same feature & Global, local \\
+Sign agreement & top-$k$ features selected by both with the same sign & Local \\
+Signed rank agreement & top-$k$ positions occupied by the same feature with the same sign & Local \\
+Rank correlation & Spearman correlation between the ranks of all features & Global, local \\
+Pairwise rank agreement & pairs of features ordered the same way by both explanations & Global, local \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig4_agreement.png}
+\caption{The Agreement step, showing the rank of each feature under the three methods (left), where a long line indicates disagreement, and a heatmap of the rank correlation between every pair of methods with the values of all four metrics (right).}
+\label{fig:agreement}
+\end{figure}
+
+\subsubsection{Local comparison}
+Two methods may agree on the overall ranking of the features and still disagree on individual predictions. Therefore, the Local step compares SHAP and LIME one instance at a time using all six metrics, including the two metrics that consider the direction in which each feature pushes the prediction. The user can move through the explained instances to view both explanations side by side, together with the model's predicted probability for that instance and the distribution of each metric across all instances (Fig.~\ref{fig:local}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig5_local.png}
+\caption{The Local step, comparing SHAP and LIME for one explained instance (left), with the six agreement metrics for that instance and the distribution of one metric across all explained instances (right).}
+\label{fig:local}
+\end{figure}
+
+\subsubsection{Diagnostics}
+\label{sec:diagnostics}
+Agreement alone does not indicate whether an explanation can be trusted. For this reason, the Diagnostics step reports two known causes of disagreement, both available as soon as the inputs are loaded. The first lists the pairs of features whose correlation exceeds a threshold, 0.8 by default, since permuting one of two strongly correlated features creates combinations of values that rarely occur in the data~\cite{hooker2021,strobl2008}. The second compares the model's performance with the majority baseline, since a model that barely exceeds it has learned little from its features, and its explanations, whether they agree or not, reveal little about the data.
+
+
+\subsection{Seed-noise baseline}
+Since Kernel SHAP, LIME, and permutation importance rely on random sampling, the same method run with two different seeds returns slightly different explanations~\cite{visani2022,hwang2026,patel2026}. A low agreement between two methods may therefore partly reflect this randomness rather than genuine disagreement. To separate the two, ConcordXAI compares the agreement between two methods with the agreement of each method with itself across seeds, adapting the seed-noise floor proposed by Patel~\cite{patel2026}. The explained instances and the reference sample are fixed across seeds, so the variation between runs reflects only the randomness of the explainer.
+
+Self-agreement is computed between every pair of runs of a method, and cross-agreement between every run of one method and every run of the other. The noise floor is the mean self-agreement minus two standard deviations, taken from the noisier of the two methods. If the mean cross-agreement falls below this floor, the methods disagree beyond noise; otherwise, the difference could be produced by changing the seed alone. In the Noise step, the user selects an agreement metric and the level of comparison, either global for every pair of methods or instance level for SHAP and LIME. For each pair, the self-agreement and cross-agreement are shown as distributions with the noise floor as a dashed line (Fig.~\ref{fig:noise}), along with a table of these values and a short verdict naming the method that sets the floor.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig6_noise.png}
+\caption{The Noise step, showing the self-agreement and cross-agreement distributions for each pair of methods with the noise floor as a dashed line, along with the table of values and the verdict.}
+\label{fig:noise}
+\end{figure}
+
+\subsection{Exporting the results}
+In the Export step, the user saves the analysis to a folder in up to five forms. The PDF report opens with a summary of the inputs, the settings, the model's performance, the verdict of the seed-noise baseline for each pair of methods, and the strongly correlated features, followed by the main tables and figures. The figures, also saved as separate PNG images, are the same plots the user sees in the application and use the metric, level, and threshold chosen in each step. In contrast, the CSV tables contain the complete results, consisting of the raw attributions of every run, the global importance and rank of each feature, the agreement metrics at the global and instance level, the seed-noise baseline for every metric and level, and the diagnostics. A metadata file records the settings, the versions of Python and of the packages that affect the results, and a SHA-256 fingerprint of each input file, so that anyone who repeats the analysis can confirm that they use the same model, data, and software environment. Finally, the analysis can be exported as a Python script that loads the same files, runs the same settings, and saves the same outputs, so that it can be repeated without the graphical interface. The same analysis can also be run from the command line by passing the input files and settings as arguments.
+
+\section{Availability and installation}
+\label{sec:availability}
+
+\tool\ is an open-source project available at \url{https://github.com/zahraa-awada/ConcordXAI} under the MIT License~\cite{concordxai2026}. It requires Python 3.10 or later, has been tested on Windows and Linux, and is installed with \texttt{pip install concordxai}, after which the desktop application is started with \texttt{python -m concordxai}. Its main dependencies are scikit-learn, SHAP, LIME, NumPy, pandas, SciPy, Matplotlib, and ttkbootstrap. The tests run automatically with every update to the repository. The repository also includes the datasets, trained models, and script used in the illustrative examples, along with installation instructions and usage guidelines in its README file.
+\section{Illustrative examples}
+\label{sec:examples}
+
+All of the following case studies use public datasets from the UCI Machine Learning Repository, included in the repository with the trained models. Each model was trained on a stratified 70\% of its dataset with a random seed of 42 and tested on the remaining 30\%, and every analysis used the default settings (five seeds, $k=5$, and ten permutation repeats) with Python 3.11.9, scikit-learn 1.9.1, SHAP 0.51.0, and LIME 0.2.0.1. Each case study can be reproduced by running the script included in its folder of the repository.
+\subsection{Case study 1: Diagnosis with correlated features}
+
+Before identifying the measurements that drive a diagnosis, a researcher must verify that the answer does not depend on the method used to explain the model. To demonstrate this, \tool\ was applied to the Breast Cancer Wisconsin (Diagnostic) dataset~\cite{wolberg1993breast}, which describes 569 tumors, labeled as malignant or benign, through 30 measurements of their cell nuclei. A random forest of 200 trees reached an accuracy of 97.1\% against a majority baseline of 62.6\%.
+\begin{enumerate}
+\item Load: The inputs passed the checks (Fig.~\ref{fig:load}), and the probability of the malignant class was selected as the class to explain. The run took about four minutes on an Intel Core i7 processor.
+\item Compare: SHAP and LIME shared four of their five most important features, with a rank correlation of 0.93, whereas permutation importance agreed less with both, with 0.67 with SHAP and 0.75 with LIME (Fig.~\ref{fig:agreement}). The Diagnostics step points to the likely cause, reporting 43 pairs of features with a correlation above 0.8.
+\item Noise: All three pairs disagreed beyond noise (Fig.~\ref{fig:noise}), since every method was highly stable across seeds.
+\end{enumerate}
+
+With a single permutation repeat instead of ten, permutation importance became less stable and the noise floor dropped from 0.92 to 0.59, so its disagreement with SHAP and LIME fell within noise (Table~\ref{tab:case1}). This shows how the baseline prevents users from drawing conclusions that their settings cannot support.
+
+\begin{table}[H]
+\caption{Case study 1: seed-noise baseline of the global rank correlation with ten and one permutation repeats.}
+\label{tab:case1}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Pair & Perm. repeats & Cross-agreement & Noise floor & Verdict \\
+\midrule
+SHAP--LIME & 10 & 0.93 & 0.98 & Beyond noise \\
+SHAP--Permutation & 10 & 0.73 & 0.92 & Beyond noise \\
+LIME--Permutation & 10 & 0.78 & 0.92 & Beyond noise \\
+SHAP--Permutation & 1 & 0.64 & 0.59 & Within noise \\
+LIME--Permutation & 1 & 0.69 & 0.59 & Within noise \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Case study 2: Credit scoring with a weak model}
+
+A credit analyst wants to assess the reliability of explanations for
+predicted credit defaults. The Default of Credit Card Clients dataset
+~\cite{yeh2009default} contains 30,000 clients described by 23 features, including credit limits, demographics, and repayment history. A gradient-boosted tree
+model achieved an accuracy of 81.7\%, compared to a majority baseline
+of 77.9\%.
+
+
+\begin{enumerate}
+  \item Load: ConcordXAI warned that the model showed limited
+  improvement over the majority baseline.
+  
+  \item Compare: All three methods ranked the most recent repayment
+  status (PAY\_0) first. SHAP and LIME shared four of their five most
+  important features, with a rank correlation of 0.80. Permutation
+  importance showed weaker agreement, with correlations of 0.13 and
+  0.26 with SHAP and LIME, respectively.
+  
+  \item Noise: All three pairs disagreed beyond noise.
+\end{enumerate}
+
+The model's limited predictive improvement may explain this
+disagreement. Permutation importance measures the model's reliance
+on features for predictive performance. Shuffling any feature other
+than PAY\_0 reduced accuracy by less than 0.002, resulting in similarly
+low importance scores. In contrast, SHAP and LIME capture changes in
+predicted probabilities even when the predicted class remains unchanged,
+both ranking the credit limit second. The analyst should further
+evaluate and improve the model before relying on its explanations.
+
+
+\subsection{Case study 3: Student dropout with an additive model}
+A student-support officer wants to know which factors flag a student as at risk
+of dropping out, and whether the answer depends on the explanation method. The
+Students' Dropout and Academic Success dataset~\cite{realinho2021dropout} describes 4,424 students
+through 36 demographic, socioeconomic, and academic features, labeled as dropout,
+enrolled, or graduate. A standardized logistic regression reached an accuracy of
+77.6\% against a majority baseline of 49.9\%.
+\begin{enumerate}
+  \item Load: The inputs passed the checks, and since the model predicts three
+  classes, the probability of dropout was selected as the class to explain.
+  \item Compare: All three methods selected the same five most important
+  features, led by the number of second-semester curricular units approved and
+  whether tuition fees are up to date, giving a top-5 feature agreement of 1.00
+  for every pair. Their rank correlations were 0.85 for SHAP--LIME, 0.87 for
+  SHAP--permutation, and 0.80 for LIME--permutation.
+  \item Noise: All three pairs disagreed beyond noise, since every method was
+  highly stable across seeds, with a self-agreement of at least 0.95.
+\end{enumerate}
+As expected for a model that is additive in its log-odds~\cite{laberge2024}, the methods agree
+on which features matter. The remaining differences lie in the middle of the
+ranking and concentrate on the six pairs of features that the Diagnostics step
+reports with a correlation above 0.8. For instance, the units enrolled in the
+first semester rank 7th under permutation importance and 15th under SHAP, and
+they are correlated at 0.94 with their second-semester counterpart. The officer
+can therefore report the top five features with confidence, but not their order
+beyond them.
+
+
+\section{Impact}
+\label{sec:impact}
+
+Existing studies of the disagreement problem report the agreement between explanation methods without accounting for the variation of each method across random seeds~\cite{krishna2024,neely2021}, although repeated runs of the same explainer can return different explanations~\cite{hwang2026,visani2022}. By measuring this variation alongside the standard agreement metrics, \tool\ opens several research questions. First, earlier findings of disagreement can be re-examined to determine which part exceeds the noise of the explainers, since, as the first case study showed, the same disagreement can be genuine or within noise depending on the settings. Second, the effect of analysis choices on reported agreement, such as the number of top features~\cite{kamp2023}, the number of seeds, and the size of the reference sample, can be studied systematically. Third, the diagnostics allow the relation between disagreement and properties of the data and the model, such as correlated features~\cite{hooker2021,strobl2008} and feature interactions~\cite{laberge2024}, to be examined across many datasets, while approaches that reduce disagreement~\cite{herbinger2026,laberge2026,parashar2026} can be evaluated against the same noise baseline.
+
+\tool\ also improves the pursuit of existing research questions. Since every analysis is exported with its settings, package versions, input fingerprints, and a script that repeats it, agreement results can be reproduced and compared across studies, and the command-line interface allows the same analysis to be run over many models and datasets. For researchers in applied fields, the tool turns a standardized agreement check into a routine step before an explanation is reported, without requiring programming.
+
+\tool\ was released in December 2026 as an open-source package on PyPI and archived on Zenodo~\cite{concordxai2026}. In a pilot evaluation, six participants with some or extensive Python experience completed an analysis of the Breast Cancer example and rated \tool\ with a mean System Usability Scale score of 81.3~\cite{brooke1996}. The anonymised responses are available in the repository.
+\section{Conclusions}
+\label{sec:conclusions}
+This paper presented \tool, an open-source desktop application for measuring the disagreement between post hoc explanations without requiring any programming. For a user's own trained scikit-learn classifier, \tool\ computes SHAP, LIME, and permutation importance, and measures their agreement with the standard metrics of the disagreement literature at both the global and the instance level.
+
+Beyond measuring agreement, \tool\ helps users interpret it. Its seed-noise baseline compares the agreement between two methods with each method's agreement with itself across random seeds, which separates genuine disagreement from the randomness of the explainers, and its diagnostics relate disagreement to two known causes: correlated features and a model that barely outperforms the majority baseline. Every analysis can be exported with the settings, software versions, and input fingerprints needed to reproduce it, and as a Python script that repeats it.
+
+\tool\ currently supports classifiers on numeric tabular data, and its noise floor is a heuristic threshold rather than a formal statistical test. Moreover, Kernel SHAP and permutation importance become slow on large datasets, which limits the number of instances that can be explained. Future work will extend the tool to regression models, broaden the diagnostics to cover feature interactions, and evaluate its usability with a larger group of users, including users without programming experience.
+
+\section*{CRediT authorship contribution statement}
+\textbf{Zahraa Awada:} Conceptualization, Software, Writing -- original draft. \textbf{Lynn Oueidat:} Software, Validation, Writing -- original draft. \textbf{Noor Falha:} Software, Writing -- original draft. \textbf{Seifedine Kadry:} Supervision, Writing -- review \& editing.
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
 \bibliographystyle{elsarticle-num}
 \bibliography{references}
 
