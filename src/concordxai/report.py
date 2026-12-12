@@ -26,6 +26,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 
 from concordxai import __version__
+from concordxai.core.agreement import top_k_is_tied
 from concordxai.core.diagnostics import PERFORMANCE_NAMES, correlated_pairs, weak_model
 from concordxai.core.explanation import Explanation
 from concordxai.core.plots import (
@@ -99,6 +100,16 @@ def levels(analysis) -> list[str]:
 def mean_global(runs: dict[str, list[Explanation]]) -> list[Explanation]:
     return [Explanation(method=m, values=np.mean([r.global_importance() for r in rs], axis=0),
                         feature_names=rs[0].feature_names, signed=False) for m, rs in runs.items()]
+
+
+# A warning naming the methods whose global top k was decided by a tie at place k ("" if none).
+def tie_note(explanations: list[Explanation], k: int) -> str:
+    tied = [METHOD_NAMES[e.method] for e in explanations if top_k_is_tied(e.values, k)]
+    if not tied:
+        return ""
+    return (f"{', '.join(tied)}: several features tie at place {k} (often with importance 0), so "
+            f"which of them enter the top {k} follows the column order. The top-k metrics for "
+            f"{'this method' if len(tied) == 1 else 'these methods'} partly reflect that choice.")
 
 
 # One local explanation: its values averaged over the seeds (as in the Local step).
@@ -262,6 +273,9 @@ def summary_lines(analysis, view: ExportView | None = None) -> list[str]:
                      f"{r.cross.mean:.2f}, self-agreement {r.self_mean:.2f}, effect {r.effect:+.2f} "
                      f"(meaningful from {r.min_effect:g}), p = {r.p_value:.3f}.")
     lines.append("Every metric at every level is in noise_baseline.csv.")
+    note = tie_note(mean_global(analysis.runs), s.k)
+    if note:
+        lines += ["", "## Ties in the top k", note]
     pairs = _correlated(analysis, view)
     lines += ["", f"## Correlated features ({_correlation_title(view)})",
               f"{len(pairs)} pairs" + (" — a likely cause of disagreement for permutation importance."

@@ -86,6 +86,10 @@ Signed rank agreement — same position and same sign (rows only).
 Rank correlation — Spearman correlation between the ranks of all features.
 Pairwise rank agreement — share of feature pairs that both methods order the same way.
 
+Ties — features with exactly the same importance (often 0) share a rank, the average of their \
+positions, in every metric. In pairwise rank agreement a tie only matches a tie. If a tie falls on the \
+k-th place, the tied features enter the top k in column order, and the Agreement step says so.
+
 Effect — self-agreement of the noisier method minus the agreement between the methods. Beyond noise if \
 p <= 0.05 (at least 3 seeds); small if the effect is below 0.1 (1/k for the top-k metrics).""")
 

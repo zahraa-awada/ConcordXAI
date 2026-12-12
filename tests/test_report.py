@@ -13,9 +13,22 @@ from concordxai.report import (
     local_rows_table,
     noise_table,
     summary_lines,
+    tie_note,
     write_pdf_report,
 )
+from concordxai.core.explanation import Explanation
 from concordxai.session import Analysis, Settings
+
+
+# The tie warning names only the methods whose top k was decided by a tie at place k.
+def test_tie_note():
+    import numpy as np
+    names = ["a", "b", "c", "d"]
+    tied = Explanation(method="permutation", values=np.array([0.5, 0.0, 0.0, 0.0]), feature_names=names, signed=False)
+    clear = Explanation(method="shap", values=np.array([0.5, 0.4, 0.2, 0.1]), feature_names=names, signed=False)
+    note = tie_note([tied, clear], k=2)
+    assert "Permutation" in note and "SHAP" not in note
+    assert tie_note([clear], k=2) == ""
 
 
 # A small finished analysis on the tiny files from conftest.py.

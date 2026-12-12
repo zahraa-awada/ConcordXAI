@@ -20,6 +20,7 @@ from concordxai.core.plots import plot_agreement_heatmap, plot_rank_dots
 from concordxai.gui import style
 from concordxai.gui.steps import ResultPage
 from concordxai.io.export import METRIC_NAMES, agreement_table, metrics_for  # METRIC_NAMES also used by Noise, Local
+from concordxai.report import tie_note
 from concordxai.session import METHOD_NAMES
 
 TOP_K_METRICS = {"feature_agreement", "rank_agreement", "sign_agreement", "signed_rank_agreement"}
@@ -72,6 +73,8 @@ class AgreementTab(ResultPage):
         style.field_label(right, "All metrics for each pair of methods").pack(anchor="w", pady=(14, 6))
         self.table = style.DataTable(right, height=4)
         self.table.pack(fill="x")
+        self.tie_note = style.text(right, "", state="warning", wrap=520)
+        self.tie_note.pack(anchor="w", pady=(8, 0))
 
     def refresh(self) -> None:
         runs = self.analysis.runs
@@ -93,6 +96,8 @@ class AgreementTab(ResultPage):
         table.insert(0, "metric", labels)
         self.table.show(table, {"metric": "Metric", **{p: p for p in pairs}}, decimals=2,
                         widths={"metric": 190, **{p: 130 for p in pairs}})
+
+        style.set_text(self.tie_note, tie_note(mean_explanations(runs), k), "warning")
 
         self.ranks.show(plot_rank_dots(runs))
         self.draw_heatmap()
