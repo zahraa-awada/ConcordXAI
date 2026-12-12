@@ -55,10 +55,10 @@ of all metrics.
 
 ![Noise step](images/noise.png)
 
-Is the disagreement real, or could changing the random seed alone explain it? Each method is compared
-with itself across seeds (its noise) and with the other method. The dashed line is the noise floor,
-the lowest agreement the noisier method normally reaches with itself. Agreement below it means the
-methods disagree beyond noise. A sentence under the table states the verdict for each pair.
+Is the disagreement real, or just seed noise? Each method is compared with itself across seeds and
+with the other method. The verdict is "beyond noise" when the p-value is at most 0.05, and "small" when
+the difference is below 0.1 (1/k for the top-k metrics), marked by the dashed line. Use at least 3
+seeds (5 recommended).
 
 ## 6. Local
 

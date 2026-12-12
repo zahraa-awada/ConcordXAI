@@ -42,7 +42,7 @@ def global_exp(seed=0):
 def noise_result():
     s = Summary(mean=0.9, std=0.05, min=0.85, max=0.95, n=3)
     cross = Summary(mean=0.3, std=0.1, min=0.2, max=0.4, n=9)
-    return NoiseComparison(method_a="shap", method_b="lime", self_a=s, self_b=s, cross=cross, noise_floor=0.8)
+    return NoiseComparison(method_a="shap", method_b="lime", self_a=s, self_b=s, cross=cross, p_value=0.01, min_p=0.008)
 
 
 # A local explanation gives one row per person; a global one a single row without a row number.
@@ -85,14 +85,16 @@ def test_export_rejects_bad_explanations(tmp_path):
         export_global_importance([], tmp_path / "x.csv")
 
 
-# The stability CSV has the labels, the numbers and the verdict (cross 0.3 < floor 0.8 -> real disagreement).
+# The stability CSV has the labels, the numbers and the verdict (effect 0.9 - 0.3, p 0.01 -> real disagreement).
 def test_export_stability(tmp_path):
     path = export_stability([noise_result()], tmp_path / "stability.csv", metric="rank", level="global")
     row = pd.read_csv(path).iloc[0]
     assert (row["metric"], row["level"], row["method_a"], row["method_b"]) == ("rank", "global", "shap", "lime")
     assert row["cross_mean"] == 0.3
-    assert row["gap"] == pytest.approx(0.5)
-    assert bool(row["beyond_noise"]) is True
+    assert row["effect"] == pytest.approx(0.6)
+    assert row["threshold"] == pytest.approx(0.8)
+    assert bool(row["beyond_noise"]) is True and bool(row["meaningful"]) is True
+    assert row["verdict"] == "Beyond noise"
 
 
 # Global importance has no sign, so the global table leaves out sign_agreement and signed_rank_agreement.

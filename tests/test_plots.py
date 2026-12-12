@@ -120,11 +120,11 @@ def test_plot_noise_baseline(runs):
     assert len(fig.axes) == 1
 
 
-# Per-row histogram, with and without the noise floor line.
+# Per-row histogram, with and without the threshold line.
 def test_plot_local_agreement(runs):
     metric = partial(feature_agreement, k=3)
     assert isinstance(plot_local_agreement(runs["shap"][0], runs["lime"][0], metric, "FA"), Figure)
-    assert isinstance(plot_local_agreement(runs["shap"][0], runs["lime"][0], metric, "FA", noise_floor=0.8), Figure)
+    assert isinstance(plot_local_agreement(runs["shap"][0], runs["lime"][0], metric, "FA", threshold=0.8), Figure)
     with pytest.raises(ValueError):
         plot_local_agreement(runs["shap"][0], runs["permutation"][0], metric, "FA")
 

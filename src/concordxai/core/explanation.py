@@ -21,7 +21,7 @@ class Explanation:
     signed: bool #true if values have direction +/-(SHAP/LIME, false for permutation importance)
     seed: int | None = None #random seed for repropducibilty 
     settings: dict[str, Any] = field(default_factory=dict) #method's e.g. number of samples
-    # Rows used for the global importance of a local explanation (a bootstrap sample when the data vary across seeds; may repeat rows). None = all rows.
+    # Rows averaged into the global importance (a bootstrap sample when vary_data is on). None = all rows.
     global_rows: np.ndarray | None = None
 
     def __post_init__(self) -> None: #runs automatically 

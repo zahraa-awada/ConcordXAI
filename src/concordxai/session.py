@@ -50,7 +50,7 @@ def format_remaining(seconds: float) -> str:
     return f"about {minutes // 60} h {minutes % 60} min left"
 
 
-# Each method draws its data samples from its own stream, so that SHAP and LIME with the same seed do not share the same bootstrap rows.
+# Separate random streams per method, so SHAP and LIME with the same seed get different bootstrap rows.
 DATA_STREAMS = {"shap": 1_000, "lime": 2_000, "permutation": 3_000}
 
 
@@ -60,14 +60,8 @@ def bootstrap_rows(n: int, seed: int) -> np.ndarray:
 
 
 # One function per method that runs it with a given seed.
-# vary_data=False -> only the explainer's own randomness changes between seeds: the same background
-#                    rows, explained rows and test set every time.
-# vary_data=True  -> each seed also draws new data, so the noise baseline includes the variation that
-#                    comes from the choice of data:
-#                      SHAP         a new background sample (seed 0 keeps the default one)
-#                      SHAP, LIME   a bootstrap of the explained rows for the global importance
-#                                   (the explained rows themselves stay fixed for the local comparison)
-#                      Permutation  a bootstrap of the test set
+# vary_data=True: each seed also draws a new SHAP background (seed 0 keeps the default) and bootstraps
+# the explained rows (global importance only) and the test set (permutation).
 def seed_explainers(model, data: dict, class_index: int, n_repeats: int = 10,
                     vary_data: bool = True) -> dict[str, Callable[[int], Explanation]]:
     n_background, n_explain = len(data["X_background"]), len(data["X_explain"])
@@ -115,7 +109,7 @@ class Settings:
     k: int = 5                # top features used by the top-k agreement metrics
     n_repeats: int = 10       # permutation repeats
     class_index: int = 1      # column of predict_proba that SHAP and LIME explain
-    vary_data: bool = True    # each seed also draws new data samples (see seed_explainers)
+    vary_data: bool = True    # each seed also resamples the data
 
     # Raises ValueError with a message the user can act on.
     def check(self, n_features: int, n_classes: int) -> None:

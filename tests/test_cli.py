@@ -106,7 +106,7 @@ def test_batch_run(monkeypatch, files, capsys):
     for name in ("report.pdf", "noise_baseline.csv", "metadata.json", "analysis.py"):
         assert (out / name).exists(), name
     printed = capsys.readouterr().out
-    assert "SHAP - LIME" in printed and "noise" in printed
+    assert "SHAP - LIME" in printed and "too few seeds" in printed  # SMALL uses 2 seeds
     settings = json.loads((out / "metadata.json").read_text())["settings"]
     assert settings["seeds"] == 2 and settings["k"] == 2
     assert settings["vary_data"] is True

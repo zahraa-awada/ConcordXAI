@@ -173,9 +173,14 @@ def stability_table(results: Sequence[NoiseComparison], metric: str = "", level:
             "cross_std": r.cross.std,
             "cross_min": r.cross.min,
             "cross_max": r.cross.max,
-            "noise_floor": r.noise_floor,
-            "gap": r.gap,
+            "self_mean": r.self_mean,
+            "effect": r.effect,
+            "min_effect": r.min_effect,
+            "threshold": r.threshold,
+            "p_value": r.p_value,
             "beyond_noise": r.beyond_noise,
+            "meaningful": r.meaningful,
+            "verdict": r.verdict,
         })
     return pd.DataFrame(rows)
 
