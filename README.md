@@ -16,6 +16,12 @@ Python 3.10 or later, on Windows or Linux:
 pip install concordxai
 ```
 
+For safer loading of supported model files in the `.skops` format, install the optional dependency:
+
+```bash
+pip install "concordxai[skops]"
+```
+
 Or from the source code:
 
 ```bash
@@ -26,6 +32,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 pytest                          # runs the tests
 ```
+```
 
 ## Usage
 
@@ -34,10 +41,14 @@ pytest                          # runs the tests
 ```bash
 python -m concordxai
 ```
+For safer loading of supported model files in the `.skops` format, install the optional dependency:
+
+```bash
+pip install "concordxai[skops]"
 
 The window guides you through eight steps:
 
-1. **Load**: a trained scikit-learn classifier (`.joblib` or `.pkl`), the test data (CSV with the label column) and, optionally, the training data.
+1. **Load**:a trained scikit-learn classifier (`.joblib`, `.pkl` or `.skops`), the test data (CSV with the label column) and, optionally, the training data.
 2. **Settings**: the methods, the number of seeds and the other settings, then **Run**.
 3. **Results**: what each method finds on its own.
 4. **Agreement**: how far the methods agree, per pair.
@@ -100,8 +111,7 @@ ConcordXAI writes a log of what it did and of any errors to `~/.concordxai/logs/
 (on Windows: `C:\Users\<you>\.concordxai\logs\concordxai.log`). Please attach it when reporting a
 problem in the [issues](https://github.com/zahraa-awada/ConcordXAI/issues).
 
-Model files saved with joblib or pickle can run code when opened, so only load models from sources
-you trust.
+Model files saved with joblib or pickle can run code when opened, so only load models from sources you trust. The `.skops` format provides safer model loading by checking for untrusted types before loading; files containing untrusted types are refused.
 
 ## Citation
 
