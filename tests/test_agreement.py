@@ -3,6 +3,8 @@ import pytest
 
 from concordxai.core.agreement import (
     _top_k,
+    feature_ranks,
+    top_k_is_tied,
     feature_agreement,
     rank_agreement,
     sign_agreement,
@@ -259,6 +261,75 @@ def test_pairwise_rank_agreement_with_ties():
     b = np.array([0.7, 0.7, 0.1])
 
     assert pairwise_rank_agreement(a, b) == 1.0
+
+
+# ---- ties: one rule for every metric ----
+
+# Tied features share the average of their positions; signs do not matter.
+def test_feature_ranks_share_average_position():
+    assert list(feature_ranks(np.array([0.9, 0.5, -0.5, 0.1]))) == [1, 2.5, 2.5, 4]
+
+
+# The bug this rule fixes: the result must not depend on the column order.
+# A is above B in a, tied with B in b -> the pair disagrees, whichever column comes first.
+def test_pairwise_tie_does_not_depend_on_column_order():
+    a, b = np.array([0.3, 0.1]), np.array([0.0, 0.0])
+    assert pairwise_rank_agreement(a, b) == 0.0
+    assert pairwise_rank_agreement(a[::-1], b[::-1]) == 0.0
+
+
+# A tie only matches a tie.
+def test_pairwise_tie_matches_only_tie():
+    a = np.array([0.0, 0.0, 0.5])
+    assert pairwise_rank_agreement(a, a.copy()) == 1.0
+    assert pairwise_rank_agreement(a, np.array([0.1, 0.0, 0.5])) == pytest.approx(2 / 3)
+
+
+# Every metric, on any column order, gives the same result (ties included).
+@pytest.mark.parametrize("metric", [feature_agreement, rank_agreement, sign_agreement,
+                                    signed_rank_agreement, rank_correlation, pairwise_rank_agreement])
+def test_metrics_do_not_depend_on_column_order_without_boundary_tie(metric):
+    a = np.array([0.9, 0.0, 0.4, 0.0, 0.7, 0.0])
+    b = np.array([0.8, 0.0, 0.0, 0.3, 0.6, 0.0])
+    order = np.array([5, 3, 1, 4, 0, 2])
+    kwargs = {"k": 2} if metric not in (rank_correlation, pairwise_rank_agreement) else {}
+    assert metric(a, b, **kwargs) == pytest.approx(metric(a[order], b[order], **kwargs))
+
+
+# Rank agreement uses the shared ranks: features tied for 1st-2nd in a but ordered in b
+# are not "in the same position".
+def test_rank_agreement_tie_inside_top_k():
+    a = np.array([0.5, 0.5, 0.1])
+    b = np.array([0.6, 0.4, 0.1])
+    assert feature_agreement(a, b, k=2) == 1.0
+    assert rank_agreement(a, b, k=2) == 0.0
+    assert rank_agreement(a, a.copy(), k=2) == 1.0
+
+
+# All six metrics agree fully on identical explanations, ties included.
+@pytest.mark.parametrize("metric", [feature_agreement, rank_agreement, sign_agreement,
+                                    signed_rank_agreement, pairwise_rank_agreement, rank_correlation])
+def test_identical_with_many_zero_ties(metric):
+    values = np.array([0.5, 0.0, 0.0, 0.0, 0.3, 0.0, 0.2])
+    kwargs = {"k": 5} if metric not in (rank_correlation, pairwise_rank_agreement) else {}
+    assert metric(values, values.copy(), **kwargs) == pytest.approx(1.0)
+
+
+# Rank correlation is still the usual Spearman correlation (average ranks for ties).
+def test_rank_correlation_matches_scipy_with_ties():
+    from scipy.stats import spearmanr
+    a = np.array([0.9, 0.0, 0.4, 0.0, 0.7, 0.0])
+    b = np.array([0.8, 0.0, 0.0, 0.3, 0.6, 0.1])
+    assert rank_correlation(a, b) == pytest.approx(spearmanr(a, b)[0])
+
+
+# A tie straddling place k is reported; a tie elsewhere is not.
+def test_top_k_is_tied():
+    values = np.array([0.5, 0.3, 0.0, 0.0, 0.0])
+    assert top_k_is_tied(values, 3)              # places 3-5 tie at 0
+    assert not top_k_is_tied(values, 2)
+    assert not top_k_is_tied(values, 5)          # k = all features: nothing left out
+    assert top_k_is_tied(np.array([0.5, -0.5, 0.1]), 1)
 
 
 # Test rank correlation with a single feature

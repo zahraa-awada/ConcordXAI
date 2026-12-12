@@ -1,5 +1,19 @@
-import numpy as np 
-from scipy.stats import spearmanr
+"""The six agreement metrics of Krishna et al.
+
+How ties are handled (the same rule for every metric):
+- Features are ranked by |attribution|, most important first. Tied features share a rank,
+  the average of the positions they occupy (feature_ranks). Every metric uses these ranks.
+- Rank correlation is the Spearman correlation of these ranks.
+- Pairwise rank agreement compares the order of each pair in both explanations; a tie only
+  matches a tie.
+- The top-k metrics need exactly k features. Only when a tie straddles the k-th place must it
+  be broken: the tied features are taken in column order (_top_k), the same order for both
+  explanations, so an explanation always agrees fully with itself. top_k_is_tied reports this
+  case. Inside the top k, "same position" means the same shared rank.
+"""
+
+import numpy as np
+from scipy.stats import rankdata
 
 def _validate_inputs(a: np.ndarray, b: np.ndarray, k: int = None):
 
@@ -29,10 +43,23 @@ def _validate_inputs(a: np.ndarray, b: np.ndarray, k: int = None):
     return a, b
 
 
+# Rank of each feature by |value| (1 = most important). Tied features share the average of their
+# positions, e.g. [0.9, 0.5, 0.5, 0.1] -> [1, 2.5, 2.5, 4].
+def feature_ranks(values: np.ndarray) -> np.ndarray:
+    return rankdata(-np.abs(np.asarray(values, dtype=float)), method="average")
+
+
 # Positions of the k features with the largest |value|, most important first.
-# Tied features are kept in column order (kind="stable"), so ties are always broken the same way.
+# A tie at the k-th place is broken by column order (kind="stable"), the same way for every explanation.
 def _top_k(values: np.ndarray, k: int) -> np.ndarray:
     return np.argsort(-np.abs(values), kind="stable")[:k]
+
+
+# True when a tie straddles the k-th place, so which features enter the top k was decided by
+# column order rather than by the values (e.g. fewer than k features with a non-zero attribution).
+def top_k_is_tied(values: np.ndarray, k: int) -> bool:
+    sizes = np.sort(np.abs(np.asarray(values, dtype=float)))[::-1]
+    return 0 < k < len(sizes) and sizes[k - 1] == sizes[k]
 
 
 def feature_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
@@ -44,13 +71,16 @@ def feature_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
     return common_features / k
 
 
+# Top-k features of both explanations that hold the same (shared) rank in both.
+def _same_rank(a: np.ndarray, b: np.ndarray, k: int) -> list[int]:
+    ranks_a, ranks_b = feature_ranks(a), feature_ranks(b)
+    common = set(_top_k(a, k)) & set(_top_k(b, k))
+    return [i for i in common if ranks_a[i] == ranks_b[i]]
+
+
 def rank_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
-
-    a, b = _validate_inputs(a, b , k)
-    top_a, top_b = _top_k(a, k), _top_k(b, k)
-    same_rank = np.sum(top_a == top_b)
-
-    return same_rank / k
+    a, b = _validate_inputs(a, b, k)
+    return len(_same_rank(a, b, k)) / k
 
 def sign_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
     a, b = _validate_inputs(a, b, k)
@@ -68,49 +98,38 @@ def sign_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
 
 def signed_rank_agreement(a: np.ndarray, b: np.ndarray, k: int = 5) -> float:
     a, b = _validate_inputs(a, b, k)
-    top_a, top_b = _top_k(a, k), _top_k(b, k)
-    same_rank_and_sign = np.sum(
-        ( top_a == top_b) &
-        (np.sign(a[top_a]) == np.sign(b[top_b]))
-    ) 
-    return same_rank_and_sign / k
-
+    same_rank_and_sign = [i for i in _same_rank(a, b, k) if np.sign(a[i]) == np.sign(b[i])]
+    return len(same_rank_and_sign) / k
 
 
 def rank_correlation(a: np.ndarray, b: np.ndarray) -> float:
-    """Spearman correlation between the rankings of all features."""
+    """Spearman correlation between the (shared) ranks of all features."""
     a, b = _validate_inputs(a, b)
 
     if len(a) < 2:
         return 0.0
-    
-    # Ranks use |values|, so check |values| for "all the same" (e.g. [1, -1, 1] or all zeros).
-    if np.all(np.abs(a) == abs(a[0])) or np.all(np.abs(b) == abs(b[0])):
+
+    ranks_a, ranks_b = feature_ranks(a), feature_ranks(b)
+    # All features tied in one explanation: there is no ranking to correlate.
+    if np.all(ranks_a == ranks_a[0]) or np.all(ranks_b == ranks_b[0]):
         return 0.0
 
-    correlation, _ = spearmanr(np.abs(a), np.abs(b))
+    return float(np.corrcoef(ranks_a, ranks_b)[0, 1])
 
-    return float(correlation)
 
 def pairwise_rank_agreement(a: np.ndarray, b: np.ndarray) -> float:
-    """Fraction of feature pairs that a and b order the same way."""
+    """Fraction of feature pairs that a and b order the same way (above, below, or tied)."""
     a, b = _validate_inputs(a, b)
 
     n = len(a)
-    same_order = 0
-
-    for i in range(n):
-        for j in range(i + 1, n):
-
-            order_a = abs(a[i]) > abs(a[j])
-            order_b = abs(b[i]) > abs(b[j])
-
-            if order_a == order_b:
-                same_order += 1
-
-    total_pairs = n * (n - 1) / 2
-
-    if total_pairs == 0:
+    if n < 2:
         return 0.0
 
-    return same_order / total_pairs
+    ranks_a, ranks_b = feature_ranks(a), feature_ranks(b)
+    i, j = np.triu_indices(n, k=1)
+    # -1, 0 or +1 per pair: three possible answers, so a tie only matches a tie
+    # and the result does not depend on the column order.
+    order_a = np.sign(ranks_a[i] - ranks_a[j])
+    order_b = np.sign(ranks_b[i] - ranks_b[j])
+
+    return float(np.mean(order_a == order_b))
