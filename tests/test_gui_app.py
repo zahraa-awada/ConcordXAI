@@ -247,7 +247,8 @@ def test_diagnostics_tab_after_check(app, files):
     assert diagnostics.showing_results
     rows = diagnostics.pairs.rows()
     assert len(rows) == 1 and {rows[0][0], rows[0][1]} == {"income", "income_copy"}
-    assert len(diagnostics.performance.rows()) == 4
+    assert len(diagnostics.performance.rows()) == 5
+    assert "ROC AUC" in diagnostics.performance_note.cget("text")
     diagnostics.threshold.set("abc")
     diagnostics.draw_pairs()
     assert "must be a number" in diagnostics.pairs_note.cget("text")

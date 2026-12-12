@@ -22,7 +22,7 @@ def test_load_fills_everything(loaded):
     assert summary["Test rows"] == "40"
     assert summary["Training rows"] == "30"
     assert summary["Features"].startswith("4")
-    assert set(loaded.performance) == {"accuracy", "balanced_accuracy", "f1", "majority_baseline"}
+    assert set(loaded.performance) == {"accuracy", "balanced_accuracy", "f1", "roc_auc", "majority_baseline"}
 
 
 def test_training_data_is_optional(files):

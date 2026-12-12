@@ -2,7 +2,7 @@
 
 Left: pairs of strongly correlated features (correlated_pairs) — methods often split or hide the
 credit of such features, permutation importance above all.
-Right: the model's performance next to the majority baseline — a weak model gives weak explanations.
+Right: the model's performance, with a warning when its ROC AUC is low — a weak model gives weak explanations.
 """
 
 from __future__ import annotations
@@ -11,14 +11,12 @@ import tkinter as tk
 
 import ttkbootstrap as ttk
 
-from concordxai.core.diagnostics import correlated_pairs
+from concordxai.core.diagnostics import PERFORMANCE_NAMES, correlated_pairs, weak_model
 from concordxai.gui import style
 from concordxai.gui.steps import ResultPage
 from concordxai.io.export import correlated_pairs_table, performance_table
 
 COEFFICIENTS = {"Pearson": "pearson", "Spearman": "spearman"}
-PERFORMANCE_NAMES = {"accuracy": "Accuracy", "balanced_accuracy": "Balanced accuracy", "f1": "F1",
-                     "majority_baseline": "Majority baseline"}
 
 
 class DiagnosticsTab(ResultPage):
@@ -58,7 +56,7 @@ class DiagnosticsTab(ResultPage):
         right = style.page(content)
         right.grid(row=1, column=1, sticky="nsew", padx=(12, 32), pady=(0, 24))
         style.field_label(right, "Model performance (test data)").pack(anchor="w", pady=(0, 8))
-        self.performance = style.DataTable(right, height=4)
+        self.performance = style.DataTable(right, height=5)
         self.performance.pack(fill="x")
         self.performance_note = style.text(right, "", wrap=420)
         self.performance_note.pack(anchor="w", pady=(12, 0))
@@ -70,16 +68,9 @@ class DiagnosticsTab(ResultPage):
         table["measure"] = table["measure"].map(lambda m: PERFORMANCE_NAMES.get(m, m))
         self.performance.show(table, {"measure": "Measure", "value": "Value"}, decimals=3,
                               widths={"measure": 200, "value": 100})
-        margin = perf["accuracy"] - perf["majority_baseline"]
-        if margin < 0.05:
-            style.set_text(self.performance_note,
-                           f"Accuracy is only {margin:+.3f} above always predicting the most common class. "
-                           "The model learned little, so its explanations — agreeing or not — say little "
-                           "about the data.", "danger")
-        else:
-            style.set_text(self.performance_note,
-                           f"Accuracy is {margin:+.3f} above always predicting the most common class, so the "
-                           "explanations describe a model that learned from its features.", "success")
+        weak, message = weak_model(perf)
+        style.set_text(self.performance_note, message,
+                       {True: "danger", False: "success", None: "warning"}[weak])
 
     def draw_pairs(self) -> None:
         try:
