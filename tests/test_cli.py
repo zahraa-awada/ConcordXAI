@@ -109,6 +109,17 @@ def test_batch_run(monkeypatch, files, capsys):
     assert "SHAP - LIME" in printed and "noise" in printed
     settings = json.loads((out / "metadata.json").read_text())["settings"]
     assert settings["seeds"] == 2 and settings["k"] == 2
+    assert settings["vary_data"] is True
+
+
+# --fixed-data keeps the same data for every seed, and the metadata records it.
+def test_batch_fixed_data(monkeypatch, files):
+    no_questions(monkeypatch)
+    out = files / "results"
+    code = main(["--model", str(files / "model.joblib"), "--test", str(files / "data.csv"), "--label", "label",
+                 "--methods", "lime,permutation", "--fixed-data", "--out", str(out), *SMALL])
+    assert code == 0
+    assert json.loads((out / "metadata.json").read_text())["settings"]["vary_data"] is False
 
 
 # Only some methods, chosen by name.

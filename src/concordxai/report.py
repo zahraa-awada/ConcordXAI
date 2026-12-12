@@ -148,7 +148,7 @@ def settings_dict(analysis, view: ExportView | None = None) -> dict:
     s, view = analysis.settings, view or ExportView()
     return {"methods": list(s.methods), "seeds": s.n_seeds, "background_rows": s.n_background,
             "explained_rows": s.n_explain, "k": s.k, "permutation_repeats": s.n_repeats,
-            "class_index": s.class_index, "target": analysis.target,
+            "class_index": s.class_index, "vary_data": s.vary_data, "target": analysis.target,
             "correlation_threshold": view.correlation_threshold, "correlation_method": view.correlation_method}
 
 

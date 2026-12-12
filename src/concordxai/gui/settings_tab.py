@@ -76,6 +76,13 @@ class SettingsTab(tk.Frame):
         self.class_box.pack(fill="x", pady=(6, 6))
         style.hint(cell, "Probability SHAP and LIME explain", wrap=200).pack(anchor="w")
 
+        self.vary_data_var = tk.BooleanVar(value=defaults.vary_data)
+        ttk.Checkbutton(left, text="Vary the data across seeds", variable=self.vary_data_var).pack(
+            anchor="w", pady=(4, 2))
+        style.hint(left, "Each seed also draws a new background sample and resamples the explained rows "
+                         "and the test set, so the noise baseline includes the choice of data. Turn off to "
+                         "measure only the explainers' own randomness.", wrap=640).pack(anchor="w", pady=(0, 12))
+
         style.hint(left, "More seeds, background rows or explained rows give steadier results but take "
                          "longer — SHAP is the slowest step.", wrap=640).pack(anchor="w", pady=(8, 0))
 
@@ -170,7 +177,7 @@ class SettingsTab(tk.Frame):
         classes = [str(c) for c in self.analysis.classes]
         class_index = classes.index(self.class_var.get()) if self.class_var.get() in classes else -1
         settings = Settings(methods=[m for m in METHODS if self.method_vars[m].get()], class_index=class_index,
-                            **values)
+                            vary_data=self.vary_data_var.get(), **values)
         settings.check(len(self.analysis.feature_names), len(classes))
         return settings
 

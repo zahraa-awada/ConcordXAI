@@ -12,12 +12,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+import numpy as np
 import pandas as pd
 
 from concordxai.core.diagnostics import model_performance
 from concordxai.core.explainers import explain_lime, explain_permutation, explain_shap
 from concordxai.core.explanation import Explanation
-from concordxai.io.loading import check_compatibility, load_dataset, load_model, prepare_data
+from concordxai.io.loading import check_compatibility, load_dataset, load_model, prepare_data, sample_rows
 
 log = logging.getLogger(__name__)  # written to the log file once logging_config.setup_logging() runs
 
@@ -49,6 +50,58 @@ def format_remaining(seconds: float) -> str:
     return f"about {minutes // 60} h {minutes % 60} min left"
 
 
+# Each method draws its data samples from its own stream, so that SHAP and LIME with the same seed do not share the same bootstrap rows.
+DATA_STREAMS = {"shap": 1_000, "lime": 2_000, "permutation": 3_000}
+
+
+# n row positions drawn with replacement from range(n).
+def bootstrap_rows(n: int, seed: int) -> np.ndarray:
+    return np.random.default_rng(seed).integers(0, n, size=n)
+
+
+# One function per method that runs it with a given seed.
+# vary_data=False -> only the explainer's own randomness changes between seeds: the same background
+#                    rows, explained rows and test set every time.
+# vary_data=True  -> each seed also draws new data, so the noise baseline includes the variation that
+#                    comes from the choice of data:
+#                      SHAP         a new background sample (seed 0 keeps the default one)
+#                      SHAP, LIME   a bootstrap of the explained rows for the global importance
+#                                   (the explained rows themselves stay fixed for the local comparison)
+#                      Permutation  a bootstrap of the test set
+def seed_explainers(model, data: dict, class_index: int, n_repeats: int = 10,
+                    vary_data: bool = True) -> dict[str, Callable[[int], Explanation]]:
+    n_background, n_explain = len(data["X_background"]), len(data["X_explain"])
+
+    def background(seed: int) -> pd.DataFrame:
+        return sample_rows(data["X_train"], n_background, seed) if vary_data and seed else data["X_background"]
+
+    def with_rows(explanation: Explanation, method: str, seed: int) -> Explanation:
+        if vary_data:
+            explanation.global_rows = bootstrap_rows(n_explain, DATA_STREAMS[method] + seed)
+            explanation.settings["vary_data"] = True
+        return explanation
+
+    def shap_run(seed: int) -> Explanation:
+        e = explain_shap(model, background(seed), data["X_explain"], seed, class_index)
+        return with_rows(e, "shap", seed)
+
+    def lime_run(seed: int) -> Explanation:
+        e = explain_lime(model, data["X_train"], data["X_explain"], seed, class_index)
+        return with_rows(e, "lime", seed)
+
+    def permutation_run(seed: int) -> Explanation:
+        X, y = data["X_test"], data["y_test"]
+        if vary_data:
+            rows = bootstrap_rows(len(X), DATA_STREAMS["permutation"] + seed)
+            X, y = X.iloc[rows], y.iloc[rows]
+        e = explain_permutation(model, X, y, seed, n_repeats=n_repeats)
+        if vary_data:
+            e.settings["vary_data"] = True
+        return e
+
+    return {"shap": shap_run, "lime": lime_run, "permutation": permutation_run}
+
+
 class Cancelled(Exception):
     """The user pressed Cancel during a run."""
 
@@ -62,6 +115,7 @@ class Settings:
     k: int = 5                # top features used by the top-k agreement metrics
     n_repeats: int = 10       # permutation repeats
     class_index: int = 1      # column of predict_proba that SHAP and LIME explain
+    vary_data: bool = True    # each seed also draws new data samples (see seed_explainers)
 
     # Raises ValueError with a message the user can act on.
     def check(self, n_features: int, n_classes: int) -> None:
@@ -160,13 +214,8 @@ class Analysis:
         settings.check(len(self.feature_names), len(self.classes))
         data = prepare_data(self.X, self.y, self.X_train, n_background=settings.n_background,
                             n_explain=settings.n_explain, seed=0)
-        model, c = self.model, settings.class_index
-        explainers = {
-            "shap": lambda seed: explain_shap(model, data["X_background"], data["X_explain"], seed, c),
-            "lime": lambda seed: explain_lime(model, data["X_train"], data["X_explain"], seed, c),
-            "permutation": lambda seed: explain_permutation(model, data["X_test"], data["y_test"], seed,
-                                                            n_repeats=settings.n_repeats),
-        }
+        explainers = seed_explainers(self.model, data, settings.class_index, settings.n_repeats,
+                                     settings.vary_data)
 
         log.info("Run started: %s", settings)
         started = time.perf_counter()
