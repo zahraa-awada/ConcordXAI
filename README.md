@@ -108,6 +108,10 @@ you trust.
 If you use ConcordXAI, please cite it. GitHub's "Cite this repository" button gives the reference
 from [`CITATION.cff`](CITATION.cff).
 
+## Contact
+
+For questions about ConcordXAI, contact Seifedine Kadry (seifedine.kadry@lau.edu.lb), or open an [issue](https://github.com/zahraa-awada/ConcordXAI/issues).
+
 ## License
 
 MIT, see [`LICENSE`](LICENSE).

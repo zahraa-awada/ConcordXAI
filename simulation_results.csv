@@ -1,0 +1,5 @@
+scenario,Within noise,"Beyond noise, small",Beyond noise
+"Same pattern, equal noise",0.99,0.003,0.007
+"Same pattern, A stable, B noisy",1.0,0.0,0.0
+Two features swapped,0.687,0.007,0.307
+Reversed ranking,0.0,0.0,1.0
