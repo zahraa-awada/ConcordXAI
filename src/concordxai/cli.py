@@ -8,7 +8,7 @@
         starts an interactive session that walks through the analysis step by step:
 
     Step 1  Load       dataset, label column, model, compatibility check, correlated features
-    Step 2  Model      how good the model is (accuracy, F1, majority baseline)
+    Step 2  Model      how good the model is (accuracy, F1, ROC AUC, majority baseline)
     Step 3  Explain    SHAP, LIME and permutation, each run with several seeds
     Step 4  Agreement  agreement between the methods, and whether it is beyond seed noise
 
@@ -31,7 +31,7 @@ from concordxai.logging_config import setup_logging
 from concordxai.report import export_all, noise_results
 from concordxai.session import Analysis, Settings, seed_explainers
 from concordxai.core import plots
-from concordxai.core.diagnostics import correlated_pairs, model_performance
+from concordxai.core.diagnostics import correlated_pairs, model_performance, weak_model
 from concordxai.core.stability import min_effect_for, noise_baseline
 from concordxai.io.export import (
     ALL_FEATURE_METRICS,
@@ -180,9 +180,8 @@ def step_model(session: dict, out: Path) -> None:
     performance = model_performance(session["model"], session["X"], session["y"])
     for name, value in performance.items():
         print(f"  {name.replace('_', ' '):<18} {value:.3f}")
-    if performance["accuracy"] <= performance["majority_baseline"] + 0.05:
-        print("  Warning: the model is barely better than always guessing the most common class,")
-        print("  so its explanations (and their agreement) mean little.")
+    weak, message = weak_model(performance)
+    print(f"  {'Warning: ' if weak else ''}{message}")
     export_table(pd.DataFrame([performance]), out / "model_performance.csv")
     session["performance"] = performance
 

@@ -9,6 +9,7 @@ from typing import Callable
 
 import ttkbootstrap as ttk
 
+from concordxai.core.diagnostics import PERFORMANCE_NAMES, weak_model
 from concordxai.gui import style
 from concordxai.session import Analysis
 from concordxai.gui.style import Fonts
@@ -167,13 +168,9 @@ class LoadTab(tk.Frame):
 
         style.field_label(body, "Model performance (test data)").pack(anchor="w", pady=(18, 8))
         p = self.analysis.performance
-        style.info_table(body, {name.replace("_", " ").capitalize(): f"{value:.3f}"
+        style.info_table(body, {PERFORMANCE_NAMES.get(name, name): f"{value:.3f}"
                                 for name, value in p.items()}).pack(fill="x")
 
-        if p["accuracy"] <= p["majority_baseline"] + 0.05:
-            note, state = ("Barely above the majority baseline: the model learned little, so its explanations "
-                           "(agreeing or not) say little about the data."), "warning"
-        else:
-            note, state = ("Well above the majority baseline, so the explanations describe a model that "
-                           "learned from its features."), "muted"
+        weak, note = weak_model(p)
+        state = "muted" if weak is False else "warning"
         style.text(body, note, state=state, wrap=400).pack(anchor="w", pady=(14, 0))

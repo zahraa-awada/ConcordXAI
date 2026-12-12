@@ -26,7 +26,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 
 from concordxai import __version__
-from concordxai.core.diagnostics import correlated_pairs
+from concordxai.core.diagnostics import PERFORMANCE_NAMES, correlated_pairs, weak_model
 from concordxai.core.explanation import Explanation
 from concordxai.core.plots import (
     plot_agreement_heatmap,
@@ -252,7 +252,9 @@ def summary_lines(analysis, view: ExportView | None = None) -> list[str]:
               f"background {s.n_background} rows · {len(analysis.data.get('X_explain', []))} rows explained · "
               f"k = {s.k} · permutation repeats {s.n_repeats} · class {analysis.classes[s.class_index]}",
               "", "## Model performance (test data)"]
-    lines += [f"  {name:<20}{value:.3f}" for name, value in p.items()]
+    lines += [f"  {PERFORMANCE_NAMES.get(name, name):<20}{value:.3f}" for name, value in p.items()]
+    weak, message = weak_model(p)
+    lines.append(("Warning: " if weak else "") + message)
     lines += ["", f"## Is the disagreement beyond seed noise? ({view.noise_level}, "
                   f"{metric_label(view.noise_metric, s.k).lower()})"]
     for r in noise_results(analysis, view.noise_metric, view.noise_level):
