@@ -36,7 +36,7 @@ from concordxai.core.plots import (
     plot_rank_dots,
     plot_shap_beeswarm,
 )
-from concordxai.core.stability import NoiseComparison, noise_baseline
+from concordxai.core.stability import NoiseComparison, min_effect_for, noise_baseline
 from concordxai.io.export import (
     agreement_table,
     correlated_pairs_table,
@@ -114,8 +114,10 @@ def noise_results(analysis, metric: str = "rank_correlation", level: str = "glob
         runs = {m: r for m, r in runs.items() if m in ("shap", "lime")}
         if len(runs) < 2:
             return []
-    f = metric_function(metric, analysis.settings.k)
-    return [noise_baseline(runs[a], runs[b], f, level) for a, b in combinations(runs, 2)]
+    k = analysis.settings.k
+    f = metric_function(metric, k)
+    return [noise_baseline(runs[a], runs[b], f, level, min_effect=min_effect_for(metric, k))
+            for a, b in combinations(runs, 2)]
 
 
 # The noise baseline for every metric at every level, one row per (metric, level, pair).
@@ -177,11 +179,13 @@ def analysis_figures(analysis, view: ExportView | None = None) -> dict[str, Figu
     # 5 Noise: the chosen metric and level.
     noise_runs = runs if view.noise_level == "global" else {m: runs[m] for m in ("shap", "lime") if m in runs}
     figures[f"noise_baseline_{view.noise_level}_{view.noise_metric}"] = plot_noise_baseline(
-        noise_runs, metric_function(view.noise_metric, k), metric_label(view.noise_metric, k), level=view.noise_level)
-    # 6 Local: the spread of the chosen metric over all rows, with the local noise floor.
+        noise_runs, metric_function(view.noise_metric, k), metric_label(view.noise_metric, k), level=view.noise_level,
+        min_effect=min_effect_for(view.noise_metric, k))
+    # 6 Local: the spread of the chosen metric over all rows, with the threshold from the local noise baseline.
     if _has_local(analysis):
         f = metric_function(view.local_metric, k)
-        floor = noise_baseline(runs["shap"], runs["lime"], f, "local").noise_floor
+        floor = noise_baseline(runs["shap"], runs["lime"], f, "local",
+                               min_effect=min_effect_for(view.local_metric, k)).threshold
         figures[f"local_agreement_{view.local_metric}"] = plot_local_agreement(
             mean_local(runs["shap"]), mean_local(runs["lime"]), f, metric_label(view.local_metric, k), floor)
     return figures
@@ -252,9 +256,9 @@ def summary_lines(analysis, view: ExportView | None = None) -> list[str]:
     lines += ["", f"## Is the disagreement beyond seed noise? ({view.noise_level}, "
                   f"{metric_label(view.noise_metric, s.k).lower()})"]
     for r in noise_results(analysis, view.noise_metric, view.noise_level):
-        verdict = "beyond noise" if r.beyond_noise else "within noise"
-        lines.append(f"{METHOD_NAMES[r.method_a]} – {METHOD_NAMES[r.method_b]}: {verdict}. Agreement "
-                     f"{r.cross.mean:.2f}, noise floor {r.noise_floor:.2f}, gap {r.gap:+.2f}.")
+        lines.append(f"{METHOD_NAMES[r.method_a]} – {METHOD_NAMES[r.method_b]}: {r.verdict.lower()}. Agreement "
+                     f"{r.cross.mean:.2f}, self-agreement {r.self_mean:.2f}, effect {r.effect:+.2f} "
+                     f"(meaningful from {r.min_effect:g}), p = {r.p_value:.3f}.")
     lines.append("Every metric at every level is in noise_baseline.csv.")
     pairs = _correlated(analysis, view)
     lines += ["", f"## Correlated features ({_correlation_title(view)})",
@@ -277,7 +281,6 @@ def write_pdf_report(analysis, path: str | Path, view: ExportView | None = None)
                          for a, b in zip(agreement["method_a"], agreement["method_b"])]
     noise = stability_table(noise_results(analysis, view.noise_metric, view.noise_level))
     noise["pair"] = [f"{METHOD_NAMES[a]} – {METHOD_NAMES[b]}" for a, b in zip(noise["method_a"], noise["method_b"])]
-    noise["verdict"] = noise["beyond_noise"].map({True: "Beyond noise", False: "Within noise"})
     pages = [_text_page("ConcordXAI report", summary_lines(analysis, view)),
              _table_page("Global importance and rank by method (mean over the seeds)",
                          results_table(runs), importance),
@@ -288,7 +291,7 @@ def write_pdf_report(analysis, path: str | Path, view: ExportView | None = None)
              _table_page(f"Agreement compared with seed noise ({view.noise_level}, "
                          f"{metric_label(view.noise_metric, k).lower()})", noise,
                          {"pair": "Pair", "self_a_mean": "Self A", "self_b_mean": "Self B", "cross_mean": "Cross",
-                          "noise_floor": "Noise floor", "gap": "Gap", "verdict": "Verdict"}, decimals=2)]
+                          "effect": "Effect", "p_value": "p-value", "verdict": "Verdict"}, decimals=3)]
     pairs = _correlated(analysis, view)
     if pairs:
         pages.append(_table_page(f"Correlated feature pairs ({_correlation_title(view)})",

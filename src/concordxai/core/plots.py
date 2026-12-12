@@ -23,7 +23,7 @@ from matplotlib.ticker import MaxNLocator
 from scipy.stats import rankdata
 
 from concordxai.core.explanation import Explanation
-from concordxai.core.stability import cross_agreement, noise_baseline, self_agreement
+from concordxai.core.stability import MIN_EFFECT, cross_agreement, noise_baseline, self_agreement
 
 Runs = Sequence[Explanation]
 Metric = Callable[[np.ndarray, np.ndarray], float]
@@ -322,10 +322,11 @@ def plot_agreement_heatmap(table: pd.DataFrame, metric: str) -> Figure:
 
 
 # For every pair of methods: each method's agreement with itself across seeds (its noise),
-# their agreement with each other, and the noise floor (dashed line).
-# Below the line = the methods disagree more than seed noise can explain.
+# their agreement with each other, and the threshold (dashed line: mean self-agreement minus min_effect).
+# The title gives the verdict of the permutation test and the effect size (see stability.py).
 def plot_noise_baseline(
-    runs_by_method: Mapping[str, Runs], metric: Metric, metric_name: str, level: str = "global", seed: int = 0
+    runs_by_method: Mapping[str, Runs], metric: Metric, metric_name: str, level: str = "global", seed: int = 0,
+    min_effect: float = MIN_EFFECT,
 ) -> Figure:
     methods = _check_methods(runs_by_method)
     if level == "local":
@@ -338,7 +339,7 @@ def plot_noise_baseline(
     axes = np.atleast_1d(fig.subplots(1, len(pairs), sharey=True))
     for ax, (a, b) in zip(axes, pairs):
         runs_a, runs_b = runs_by_method[a], runs_by_method[b]
-        result = noise_baseline(runs_a, runs_b, metric, level)
+        result = noise_baseline(runs_a, runs_b, metric, level, min_effect=min_effect)
         groups = [
             self_agreement(runs_a, metric, level),
             self_agreement(runs_b, metric, level),
@@ -348,11 +349,11 @@ def plot_noise_baseline(
         for i, (scores, colour) in enumerate(zip(groups, [_color(a), _color(b), "0.3"])):
             ax.scatter(i + 1 + rng.uniform(-0.12, 0.12, len(scores)), scores, s=14, color=colour,
                        alpha=0.8, zorder=3)
-        ax.axhline(result.noise_floor, ls="--", color="crimson", lw=1, label="Noise floor")
+        ax.axhline(result.threshold, ls="--", color="crimson", lw=1, label=f"Self-agreement − {min_effect:g}")
         ax.set_xticks([1, 2, 3], [f"{_name(a)}\nvs itself", f"{_name(b)}\nvs itself",
                                   f"{_name(a)}\nvs {_name(b)}"], fontsize=8)
-        verdict = "beyond noise" if result.beyond_noise else "within noise"
-        ax.set_title(f"{_name(a)} vs {_name(b)}: {verdict}\n(gap = {result.gap:+.2f})", fontsize=10)
+        ax.set_title(f"{_name(a)} vs {_name(b)}: {result.verdict.lower()}\n"
+                     f"(effect {result.effect:+.2f}, p = {result.p_value:.3f})", fontsize=10)
         _clean(ax)
     axes[0].set_ylabel(metric_name)
     axes[-1].legend(frameon=False, loc="best")
@@ -361,9 +362,9 @@ def plot_noise_baseline(
 
 
 # Distribution of the per-row agreement between two local methods (SHAP vs LIME).
-# noise_floor draws the dashed line from the noise baseline.
+# threshold draws the dashed line from the noise baseline (mean self-agreement minus the minimum effect).
 def plot_local_agreement(
-    exp_a: Explanation, exp_b: Explanation, metric: Metric, metric_name: str, noise_floor: float | None = None
+    exp_a: Explanation, exp_b: Explanation, metric: Metric, metric_name: str, threshold: float | None = None
 ) -> Figure:
     if not (exp_a.is_local and exp_b.is_local):
         raise ValueError("Local agreement needs two local explanations (SHAP or LIME).")
@@ -379,8 +380,8 @@ def plot_local_agreement(
         ax.bar(values, counts, width=width, color="0.6", edgecolor="white")
     else:
         ax.hist(scores, bins=10, range=(min(0.0, min(scores)), 1.0), color="0.6", edgecolor="white")
-    if noise_floor is not None:
-        ax.axvline(noise_floor, ls="--", color="crimson", label="Noise floor")
+    if threshold is not None:
+        ax.axvline(threshold, ls="--", color="crimson", label="Threshold from the noise baseline")
         ax.legend(frameon=False, loc="upper left")
     ax.set_xlabel(f"{metric_name} between {_name(exp_a.method)} and {_name(exp_b.method)}")
     ax.set_ylabel("Number of explained rows")

@@ -11,6 +11,7 @@ import pytest
 ttk = pytest.importorskip("ttkbootstrap")
 
 from concordxai.gui.app import LOAD, SETTINGS, TABS, App  # noqa: E402
+from concordxai.gui.noise_tab import VERDICT_STATES  # noqa: E402
 
 DIAGNOSTICS, RESULTS = TABS.index("7 Diagnostics"), TABS.index("3 Results")
 
@@ -198,7 +199,7 @@ def test_noise_tab_after_run(app, files):
     assert noise.showing_results
     assert len(noise.table.rows()) == 3 and len(noise.figure.figure.axes) == 3
     assert len(noise.verdicts.winfo_children()) == 3
-    assert all(row[-1] in ("Beyond noise", "Within noise") for row in noise.table.rows())
+    assert all(row[-1] in VERDICT_STATES for row in noise.table.rows())  # 3 seeds: "Too few seeds"
 
     noise.level.set("Local (row by row, SHAP vs LIME)")
     noise._level_changed()

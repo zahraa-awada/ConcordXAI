@@ -64,7 +64,7 @@ def test_figures_follow_the_view(finished, tmp_path):
     assert "noise_baseline_global_rank_correlation" not in figures
     text = "\n".join(summary_lines(finished, view))
     assert "(local, sign agreement (k = 2))" in text
-    assert text.count("noise floor") == 1  # local: only SHAP vs LIME
+    assert text.count("self-agreement") == 1  # local: only SHAP vs LIME
     assert "|r| >= 0.99, Spearman" in text
     meta = json.loads((out / "metadata.json").read_text())
     assert meta["settings"]["correlation_method"] == "spearman"
@@ -119,5 +119,5 @@ def test_pdf_report_pages(finished, tmp_path):
 # The summary gives a verdict for each of the three pairs and flags the correlated pair.
 def test_summary_mentions_verdicts_and_correlations(finished):
     text = "\n".join(summary_lines(finished))
-    assert text.count("noise floor") == 3
+    assert text.count("self-agreement") == 3
     assert "1 pairs" in text

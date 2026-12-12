@@ -2,7 +2,7 @@
 
 Left: the chosen row, SHAP and LIME side by side (plot_local_comparison), with the model's prediction.
 Right: the six agreement metrics for that row, then how one metric is spread over all explained rows
-(plot_local_agreement), with the noise floor of the local noise baseline (step 5) as a dashed line.
+(plot_local_agreement), with the threshold from the local noise baseline (step 5) as a dashed line.
 
 Values are each method's mean over the seeds. Needs both SHAP and LIME in the run
 (permutation importance has no per-row explanation).
@@ -18,7 +18,7 @@ import ttkbootstrap as ttk
 
 from concordxai.core.explanation import Explanation
 from concordxai.core.plots import plot_local_agreement, plot_local_comparison
-from concordxai.core.stability import noise_baseline
+from concordxai.core.stability import min_effect_for, noise_baseline
 from concordxai.gui import style
 from concordxai.gui.agreement_tab import METRIC_NAMES
 from concordxai.gui.steps import ResultPage
@@ -162,10 +162,11 @@ class LocalTab(ResultPage):
     def metric_key(self) -> str:
         return {self._label(m): m for m in metrics_for("local")}[self.metric.get()]
 
-    # How the chosen metric is spread over all rows, with the local noise floor.
+    # How the chosen metric is spread over all rows, with the threshold from the local noise baseline.
     def draw_spread(self) -> None:
         key = self.metric_key
         metric = self._metric(key)
         runs = self.analysis.runs
-        floor = noise_baseline(runs["shap"], runs["lime"], metric, "local").noise_floor
+        floor = noise_baseline(runs["shap"], runs["lime"], metric, "local",
+                               min_effect=min_effect_for(key, self.analysis.settings.k)).threshold
         self.spread_figure.show(plot_local_agreement(self.shap, self.lime, metric, self._label(key), floor))

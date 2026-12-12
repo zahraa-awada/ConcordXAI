@@ -86,8 +86,8 @@ Signed rank agreement — same position and same sign (rows only).
 Rank correlation — Spearman correlation between the ranks of all features.
 Pairwise rank agreement — share of feature pairs that both methods order the same way.
 
-Noise floor — mean - 2 x std of the noisier method's agreement with itself across seeds. \
-Agreement between two methods below it is disagreement beyond seed noise.""")
+Effect — self-agreement of the noisier method minus the agreement between the methods. Beyond noise if \
+p <= 0.05 (at least 3 seeds); small if the effect is below 0.1 (1/k for the top-k metrics).""")
 
 
 def about() -> tuple[str, str]:

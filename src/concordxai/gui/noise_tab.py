@@ -1,8 +1,7 @@
 """Step 5: is the disagreement between two methods real, or just seed noise?
 
-For every pair of methods it compares their agreement with each other (cross) with how much each
-method agrees with itself across seeds (self). The noise floor is mean - 2*std of the noisier
-method's self-agreement; cross-agreement below it = disagreement beyond seed noise.
+For every pair of methods: agreement with each other (cross) vs with itself across seeds (self),
+a p-value and an effect size (see core/stability.py).
 
 Top: plot_noise_baseline, one panel per pair. Bottom: the numbers and a verdict in words.
 Level "Global" compares the overall rankings (all pairs); "Local" compares row by row (SHAP vs LIME).
@@ -18,7 +17,7 @@ import pandas as pd
 import ttkbootstrap as ttk
 
 from concordxai.core.plots import plot_noise_baseline
-from concordxai.core.stability import NoiseComparison, noise_baseline
+from concordxai.core.stability import NoiseComparison, min_effect_for, noise_baseline
 from concordxai.gui import style
 from concordxai.gui.agreement_tab import METRIC_NAMES
 from concordxai.gui.steps import ResultPage
@@ -37,9 +36,8 @@ class NoiseTab(ResultPage):
         top = style.page(content)
         top.grid(row=0, column=0, sticky="ew", padx=32, pady=(28, 12))
         style.heading(top, self.step.title).pack(anchor="w")
-        style.auto_wrap(style.hint(top, "Each method is compared with itself across seeds (its noise) and with "
-                                        "the other method. Below the dashed line = they disagree more than seed "
-                                        "noise can explain.")).pack(anchor="w", fill="x", pady=(4, 0))
+        style.auto_wrap(style.hint(top, "Each method compared with itself across seeds (its noise) and with the "
+                                        "other method. Below the dashed line = a difference large enough to matter.")).pack(anchor="w", fill="x", pady=(4, 0))
 
         controls = style.page(content)
         controls.grid(row=1, column=0, sticky="ew", padx=32, pady=(0, 8))
@@ -108,8 +106,9 @@ class NoiseTab(ResultPage):
     def draw(self) -> None:
         runs, metric = self._runs(), self._metric_function(self.metric_key)
         name = self._label(self.metric_key)
-        self.figure.show(plot_noise_baseline(runs, metric, name, level=self.level_key))
-        self.results = [noise_baseline(runs[a], runs[b], metric, self.level_key)
+        min_effect = min_effect_for(self.metric_key, self.analysis.settings.k)
+        self.figure.show(plot_noise_baseline(runs, metric, name, level=self.level_key, min_effect=min_effect))
+        self.results = [noise_baseline(runs[a], runs[b], metric, self.level_key, min_effect=min_effect)
                         for a, b in combinations(runs, 2)]
         self._fill_table()
         self._fill_verdicts(name)
@@ -118,15 +117,14 @@ class NoiseTab(ResultPage):
         rows = [{
             "pair": f"{METHOD_NAMES[r.method_a]} – {METHOD_NAMES[r.method_b]}",
             "self_a": r.self_a.mean, "self_b": r.self_b.mean, "cross": r.cross.mean,
-            "floor": r.noise_floor, "gap": r.gap,
-            "verdict": "Beyond noise" if r.beyond_noise else "Within noise",
+            "effect": r.effect, "p": r.p_value, "verdict": r.verdict,
         } for r in self.results]
-        # Self A / Self B / Cross are means over the pairs of runs.
+        # Self A / Self B / Cross are means over the pairs of runs; Effect = mean self - cross.
         columns = {"pair": "Pair", "self_a": "Self A", "self_b": "Self B", "cross": "Cross",
-                   "floor": "Noise floor", "gap": "Gap", "verdict": "Verdict"}
-        self.table.show(pd.DataFrame(rows), columns, decimals=2,
-                        widths={"pair": 170, "verdict": 120, "floor": 95, **{c: 70 for c in ("self_a", "self_b",
-                                                                                     "cross", "gap")}})
+                   "effect": "Effect", "p": "p-value", "verdict": "Verdict"}
+        self.table.show(pd.DataFrame(rows), columns, decimals=3,
+                        widths={"pair": 170, "verdict": 150, **{c: 75 for c in ("self_a", "self_b", "cross",
+                                                                                "effect", "p")}})
 
     # One plain sentence per pair, coloured by the verdict.
     def _fill_verdicts(self, metric_name: str) -> None:
@@ -134,17 +132,23 @@ class NoiseTab(ResultPage):
             child.destroy()
         for r in self.results:
             style.auto_wrap(style.text(self.verdicts, verdict_sentence(r, metric_name),
-                                       state="danger" if r.beyond_noise else "success")).pack(
+                                       state=VERDICT_STATES[r.verdict])).pack(
                 anchor="w", fill="x", pady=2)
 
 
-# e.g. "SHAP – Permutation: real disagreement. They agree 0.39, below the noise floor of 0.50 ..."
+VERDICT_STATES = {"Beyond noise": "danger", "Beyond noise, small": "warning", "Within noise": "success",
+                  "Too few seeds": "muted"}
+
+
+# One sentence per pair.
 def verdict_sentence(r: NoiseComparison, metric_name: str) -> str:
     a, b = METHOD_NAMES[r.method_a], METHOD_NAMES[r.method_b]
-    noisier = a if r.self_a.lower_bound <= r.self_b.lower_bound else b
-    if r.beyond_noise:
-        return (f"{a} – {b}: disagreement beyond seed noise. Their {metric_name.lower()} is "
-                f"{r.cross.mean:.2f}, below the noise floor of {r.noise_floor:.2f} set by {noisier} "
-                f"(gap {r.gap:+.2f}).")
-    return (f"{a} – {b}: within seed noise. Their {metric_name.lower()} is {r.cross.mean:.2f}, not below "
-            f"the noise floor of {r.noise_floor:.2f} set by {noisier}, so the difference could be randomness.")
+    numbers = (f"Their {metric_name.lower()} is {r.cross.mean:.2f}, against {r.self_mean:.2f} for "
+               f"{METHOD_NAMES[r.noisier]} with itself (effect {r.effect:+.2f}, p = {r.p_value:.3f}).")
+    if r.verdict == "Too few seeds":
+        return f"{a} – {b}: too few seeds to test. Use at least 3 seeds per method (5 recommended)."
+    if r.verdict == "Beyond noise":
+        return f"{a} – {b}: disagreement beyond seed noise. {numbers}"
+    if r.verdict == "Beyond noise, small":
+        return f"{a} – {b}: beyond seed noise, but small. {numbers}"
+    return f"{a} – {b}: within seed noise. {numbers}"

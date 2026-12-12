@@ -32,7 +32,7 @@ from concordxai.report import export_all, noise_results
 from concordxai.session import Analysis, Settings, seed_explainers
 from concordxai.core import plots
 from concordxai.core.diagnostics import correlated_pairs, model_performance
-from concordxai.core.stability import noise_baseline
+from concordxai.core.stability import min_effect_for, noise_baseline
 from concordxai.io.export import (
     ALL_FEATURE_METRICS,
     TOP_K_METRICS,
@@ -260,22 +260,24 @@ def step_agreement(session: dict, out: Path) -> None:
         # Seed-noise check: is the disagreement bigger than each method's disagreement with itself?
         pairs = [(a, b) for a, b in combinations(methods, 2)
                  if level == "global" or (runs[a][0].is_local and runs[b][0].is_local)]
-        results = [noise_baseline(runs[a], runs[b], metric, level) for a, b in pairs]
+        min_effect = min_effect_for(metric_name, k)
+        results = [noise_baseline(runs[a], runs[b], metric, level, min_effect=min_effect) for a, b in pairs]
         print(f"\nCompared with seed noise ({metric_name}):")
         for r in results:
-            verdict = "REAL disagreement (beyond noise)" if r.beyond_noise else "within noise"
             print(f"  {_name(r.method_a)} vs {_name(r.method_b)}: agreement {r.cross.mean:.2f}, "
-                  f"noise floor {r.noise_floor:.2f} -> {verdict}")
+                  f"self-agreement {r.self_mean:.2f}, effect {r.effect:+.2f}, p = {r.p_value:.3f} "
+                  f"-> {r.verdict.lower()}")
         export_table(stability_table(results, metric_name, level), out / f"stability_{level}.csv")
 
         print("\nPlots:")
         for name in metrics_for(level):
             _save(plots.plot_agreement_heatmap(table, name), out, f"agreement_{level}_{name}")
-        _save(plots.plot_noise_baseline(runs, metric, metric_name, level), out, f"noise_baseline_{level}")
+        _save(plots.plot_noise_baseline(runs, metric, metric_name, level, min_effect=min_effect), out,
+              f"noise_baseline_{level}")
         if level == "local":
             shap_lime = next(r for r in results if {r.method_a, r.method_b} == {"shap", "lime"})
             _save(plots.plot_local_agreement(runs["shap"][0], runs["lime"][0], metric, metric_name,
-                                             shap_lime.noise_floor), out, f"local_agreement_{metric_name}")
+                                             shap_lime.threshold), out, f"local_agreement_{metric_name}")
 
     session.update(k=k, metric=chosen)
 
@@ -355,9 +357,8 @@ def run_batch(args: argparse.Namespace) -> int:
         return 1
     print(f"\nSaved {len(written)} files to {out.resolve()}")
     for r in noise_results(analysis):
-        verdict = "beyond noise" if r.beyond_noise else "within noise"
-        print(f"{_name(r.method_a)} - {_name(r.method_b)}: {verdict} "
-              f"(rank correlation {r.cross.mean:.2f}, noise floor {r.noise_floor:.2f})")
+        print(f"{_name(r.method_a)} - {_name(r.method_b)}: {r.verdict.lower()} "
+              f"(rank correlation {r.cross.mean:.2f}, effect {r.effect:+.2f}, p = {r.p_value:.3f})")
     return 0
 
 
@@ -389,8 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     batch.add_argument("--repeats", type=int, default=defaults.n_repeats,
                        help=f"permutation repeats (default: {defaults.n_repeats})")
     batch.add_argument("--fixed-data", action="store_true",
-                       help="keep the same background, explained rows and test set for every seed, so the "
-                            "noise baseline covers only the explainers' own randomness")
+                       help="use the same data for every seed")
     args = parser.parse_args(argv)
 
     given = [name for name in ("model", "test", "label") if getattr(args, name)]

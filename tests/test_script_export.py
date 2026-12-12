@@ -65,7 +65,7 @@ def test_running_the_script_reproduces_the_results(analysis, tmp_path):
     result = run_script(path)
 
     assert result.returncode == 0, result.stderr
-    assert "noise" in result.stdout  # one verdict line per pair of methods
+    assert "effect" in result.stdout  # one verdict line per pair of methods
     rerun = tmp_path / RERUN_FOLDER
     assert (rerun / "report.pdf").exists()
     original = pd.read_csv(tmp_path / "global_importance.csv")

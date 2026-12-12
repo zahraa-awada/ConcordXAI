@@ -87,9 +87,8 @@ print(f"Saved {{len(written)}} files to {{folder}}")
 
 # 4. Print whether each pair of methods disagrees beyond seed noise
 for r in noise_results(analysis, view.noise_metric, view.noise_level):
-    verdict = "beyond noise" if r.beyond_noise else "within noise"
-    print(f"{{METHOD_NAMES[r.method_a]}} - {{METHOD_NAMES[r.method_b]}}: {{verdict}} "
-          f"(agreement {{r.cross.mean:.2f}}, noise floor {{r.noise_floor:.2f}})")
+    print(f"{{METHOD_NAMES[r.method_a]}} - {{METHOD_NAMES[r.method_b]}}: {{r.verdict.lower()}} "
+          f"(agreement {{r.cross.mean:.2f}}, effect {{r.effect:+.2f}}, p = {{r.p_value:.3f}})")
 '''
 
 

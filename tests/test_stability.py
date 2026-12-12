@@ -12,7 +12,9 @@ from concordxai.core.stability import (
     Summary,
     compare,
     cross_agreement,
+    min_effect_for,
     noise_baseline,
+    permutation_test,
     run_seeds,
     self_agreement,
 )
@@ -99,7 +101,7 @@ def test_self_agreement_rejects_mixed_methods():
 def test_summary_values():
     s = Summary.of(np.array([0.5, 1.0]))
     assert (s.mean, s.min, s.max, s.n) == (0.75, 0.5, 1.0, 2)
-    assert s.lower_bound == pytest.approx(0.75 - 2 * 0.25)
+    assert s.std == pytest.approx(0.25)
 
 
 # Two methods with opposite rankings disagree far more than seed noise can explain.
@@ -110,8 +112,10 @@ def test_real_disagreement_is_beyond_noise():
     assert (result.method_a, result.method_b) == ("a", "b")
     assert result.self_a.mean > 0.9 and result.self_b.mean > 0.9
     assert result.cross.mean < 0
-    assert result.beyond_noise
-    assert result.gap > 0
+    assert result.beyond_noise and result.meaningful
+    assert result.verdict == "Beyond noise"
+    assert result.p_value <= 2 / 252  # the real split (or its mirror) is the most extreme of C(10, 5) splits
+    assert result.effect > 1
 
 
 # Two methods with the same pattern only differ by noise, so the difference is not flagged.
@@ -120,3 +124,43 @@ def test_noise_only_is_not_flagged():
     runs_b = [fake_run("b", PATTERN_A, s, noise=0.8) for s in range(10, 15)]
     result = noise_baseline(runs_a, runs_b, spearman, level="local")
     assert not result.beyond_noise
+
+
+# Very stable methods with a small but systematic difference: beyond noise, but below the minimum effect.
+def test_small_difference_is_beyond_noise_but_small():
+    shifted = PATTERN_A.copy()
+    shifted[[-1, -2]] = shifted[[-2, -1]]  # swap the two least important features
+    runs_a = [fake_run("a", PATTERN_A, s, noise=0.0) for s in range(5)]
+    runs_b = [fake_run("b", shifted, s, noise=0.0) for s in range(10, 15)]
+    result = noise_baseline(runs_a, runs_b, spearman, level="local", min_effect=0.2)
+    assert result.effect == pytest.approx(0.1)  # rank correlation 0.9 between methods, 1.0 within each
+    assert result.beyond_noise and not result.meaningful
+    assert result.verdict == "Beyond noise, small"
+    assert result.threshold == pytest.approx(1.0 - 0.2)
+
+
+# With 2 runs per method the smallest possible p-value is 1/6, so the test can never reach 0.05.
+def test_too_few_seeds():
+    runs_a = [fake_run("a", PATTERN_A, s) for s in range(2)]
+    runs_b = [fake_run("b", PATTERN_B, s) for s in range(10, 12)]
+    result = noise_baseline(runs_a, runs_b, spearman, level="local")
+    assert result.min_p == pytest.approx(1 / 6)
+    assert not result.testable and not result.beyond_noise
+    assert result.verdict == "Too few seeds"
+
+
+@pytest.mark.parametrize("name, k, expected", [
+    ("rank_correlation", 5, 0.1), ("pairwise_rank_agreement", 5, 0.1),
+    ("feature_agreement", 5, 0.2), ("rank_agreement", 20, 0.1), ("sign_agreement", 2, 0.5),
+])
+def test_min_effect_for(name, k, expected):
+    assert min_effect_for(name, k) == pytest.approx(expected)
+
+
+# Many runs: a random sample of splits is used, and the real split is always one of them.
+def test_permutation_test_with_many_runs():
+    runs_a = [fake_run("a", PATTERN_A, s) for s in range(8)]
+    runs_b = [fake_run("b", PATTERN_B, s) for s in range(10, 18)]  # C(16, 8) = 12,870 splits > 2,000
+    p_value, min_p = permutation_test(runs_a, runs_b, spearman, level="local", max_splits=500)
+    assert min_p == pytest.approx(1 / 500)
+    assert p_value == pytest.approx(1 / 500)

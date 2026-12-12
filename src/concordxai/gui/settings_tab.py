@@ -79,9 +79,8 @@ class SettingsTab(tk.Frame):
         self.vary_data_var = tk.BooleanVar(value=defaults.vary_data)
         ttk.Checkbutton(left, text="Vary the data across seeds", variable=self.vary_data_var).pack(
             anchor="w", pady=(4, 2))
-        style.hint(left, "Each seed also draws a new background sample and resamples the explained rows "
-                         "and the test set, so the noise baseline includes the choice of data. Turn off to "
-                         "measure only the explainers' own randomness.", wrap=640).pack(anchor="w", pady=(0, 12))
+        style.hint(left, "Each seed also resamples the data, so the noise includes the choice of rows.",
+                   wrap=640).pack(anchor="w", pady=(0, 12))
 
         style.hint(left, "More seeds, background rows or explained rows give steadier results but take "
                          "longer — SHAP is the slowest step.", wrap=640).pack(anchor="w", pady=(8, 0))

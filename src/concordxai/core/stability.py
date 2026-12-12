@@ -1,23 +1,18 @@
-"""Seed-noise baseline: each method's agreement with itself across random seeds.
+"""Seed-noise baseline: is the agreement between two methods lower than each method's agreement with itself?
 
-LIME and Kernel SHAP use random sampling, so the same method run with two different
-seeds gives slightly different explanations. Before calling a difference between two
-methods "disagreement", we check how much each method disagrees with itself.
+    self-agreement  -> method A (run 1) vs method A (run 2), for every pair of runs
+    cross-agreement -> method A (run i) vs method B (run j), for every combination
+    effect          -> self-agreement of the noisier method minus cross-agreement
 
-    self-agreement  -> method A (seed 1) vs method A (seed 2), for every pair of seeds
-    cross-agreement -> method A (seed i) vs method B (seed j), for every combination
-    noise floor     -> the lowest agreement self-agreement normally reaches
-                       (mean - 2 * std, for the noisier of the two methods)
-
-If the cross-agreement is below the noise floor, the methods really disagree.
-Otherwise the difference can be explained by random sampling alone (Patel, 2026).
-
+A permutation test on the pooled runs says whether the effect is beyond seed noise (p <= 0.05), and
+min_effect whether it is large enough to matter. Idea of comparing with seed noise: Patel (2026).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import combinations, product
+from math import comb
 from typing import Callable, Sequence
 
 import numpy as np
@@ -96,10 +91,19 @@ class Summary:
             n=len(scores),
         )
 
-    # Lowest agreement the method normally reaches with itself (mean minus two standard deviations).
-    @property
-    def lower_bound(self) -> float:
-        return self.mean - 2 * self.std
+
+
+ALPHA = 0.05          # significance level of the permutation test
+MIN_EFFECT = 0.1      # smallest effect reported as meaningful, on the scale of the metric
+MAX_SPLITS = 2_000    # beyond this many possible splits, a random sample of splits is used
+TOP_K_METRIC_NAMES = {"feature_agreement", "rank_agreement", "sign_agreement", "signed_rank_agreement"}
+
+
+# Smallest meaningful effect: 0.1, or one step (1/k) for the top-k metrics.
+def min_effect_for(metric_name: str, k: int) -> float:
+    if metric_name in TOP_K_METRIC_NAMES:
+        return max(MIN_EFFECT, 1 / k)
+    return MIN_EFFECT
 
 
 # Result of comparing two methods against their own seed noise.
@@ -110,31 +114,120 @@ class NoiseComparison:
     self_a: Summary   # method A vs itself
     self_b: Summary   # method B vs itself
     cross: Summary    # method A vs method B
-    noise_floor: float  # lower bound of the noisier method
+    p_value: float    # permutation test: share of splits with an effect at least as large
+    min_p: float      # smallest p-value the number of runs allows
+    min_effect: float = MIN_EFFECT
+    alpha: float = ALPHA
 
-    # True if A and B agree less than random seed noise can explain.
+    # Mean agreement of the noisier method with itself: the reference for the cross-agreement.
+    @property
+    def self_mean(self) -> float:
+        return min(self.self_a.mean, self.self_b.mean)
+
+    # The method whose self-agreement is the reference.
+    @property
+    def noisier(self) -> str:
+        return self.method_a if self.self_a.mean <= self.self_b.mean else self.method_b
+
+    # How much lower the agreement between the methods is than within the noisier one (positive = disagreement).
+    @property
+    def effect(self) -> float:
+        return self.self_mean - self.cross.mean
+
+    # The cross-agreement must fall below this line for the disagreement to count as meaningful.
+    @property
+    def threshold(self) -> float:
+        return self.self_mean - self.min_effect
+
+    # False when there are too few runs for the test to ever reach alpha (fewer than 3 seeds per method).
+    @property
+    def testable(self) -> bool:
+        return self.min_p <= self.alpha
+
+    # True if A and B agree less than the methods' own randomness can explain.
     @property
     def beyond_noise(self) -> bool:
-        return self.cross.mean < self.noise_floor
+        return self.testable and self.p_value <= self.alpha
 
-    # How far the cross-agreement falls below the noise floor (positive = real disagreement).
+    # Beyond noise and large enough to matter.
     @property
-    def gap(self) -> float:
-        return self.noise_floor - self.cross.mean
+    def meaningful(self) -> bool:
+        return self.beyond_noise and self.effect >= self.min_effect
+
+    @property
+    def verdict(self) -> str:
+        if not self.testable:
+            return "Too few seeds"
+        if self.meaningful:
+            return "Beyond noise"
+        if self.beyond_noise:
+            return "Beyond noise, small"
+        return "Within noise"
+
+
+# All ways to pick n_a of the pooled runs (or a random sample of them).
+def _splits(n_a: int, n_b: int, max_splits: int, seed: int = 0) -> list[tuple[int, ...]]:
+    n = n_a + n_b
+    if comb(n, n_a) <= max_splits:
+        return list(combinations(range(n), n_a))
+    rng = np.random.default_rng(seed)
+    first = tuple(range(n_a))  # the real split is always included
+    return [first] + [tuple(sorted(rng.choice(n, n_a, replace=False))) for _ in range(max_splits - 1)]
+
+
+# Effect for one split: mean agreement within the reference group minus mean agreement between the groups.
+def _effect(scores: np.ndarray, reference: set[int], n: int) -> float:
+    within, between = [], []
+    for i, j in combinations(range(n), 2):
+        if i in reference and j in reference:
+            within.append(scores[i, j])
+        elif (i in reference) != (j in reference):
+            between.append(scores[i, j])
+    return float(np.mean(within) - np.mean(between))
+
+
+# Permutation test on the pooled runs. Returns (p-value, smallest possible p-value).
+def permutation_test(runs_a: Sequence[Explanation], runs_b: Sequence[Explanation], metric: Metric,
+                     level: str = "global", max_splits: int = MAX_SPLITS) -> tuple[float, float]:
+    pooled = list(runs_a) + list(runs_b)
+    n = len(pooled)
+    scores = np.zeros((n, n))
+    for i, j in combinations(range(n), 2):
+        scores[i, j] = scores[j, i] = compare(pooled[i], pooled[j], metric, level)
+    n_a = len(runs_a)
+    self_a = np.mean([scores[i, j] for i, j in combinations(range(n_a), 2)])
+    self_b = np.mean([scores[i, j] for i, j in combinations(range(n_a, n), 2)])
+    # The noisier method is the reference group.
+    if self_a <= self_b:
+        size, real = n_a, set(range(n_a))
+    else:
+        size, real = n - n_a, set(range(n_a, n))
+    splits = _splits(size, n - size, max_splits)
+    if real != set(splits[0]):  # make sure the real split is in the sample
+        splits = [tuple(sorted(real))] + [s for s in splits if set(s) != real][: len(splits) - 1]
+    observed = _effect(scores, real, n)
+    effects = np.array([_effect(scores, set(split), n) for split in splits])
+    as_large = int(np.sum(effects >= observed - 1e-12))
+    return as_large / len(effects), 1 / len(effects)
 
 
 # The main function: compares the agreement between two methods with each method's agreement with itself.
 def noise_baseline(
-    runs_a: Sequence[Explanation], runs_b: Sequence[Explanation], metric: Metric, level: str = "global"
+    runs_a: Sequence[Explanation], runs_b: Sequence[Explanation], metric: Metric, level: str = "global",
+    min_effect: float = MIN_EFFECT, alpha: float = ALPHA,
 ) -> NoiseComparison:
     self_a = Summary.of(self_agreement(runs_a, metric, level))
     self_b = Summary.of(self_agreement(runs_b, metric, level))
     cross = Summary.of(cross_agreement(runs_a, runs_b, metric, level))
+    p_value, min_p = permutation_test(runs_a, runs_b, metric, level)
     return NoiseComparison(
         method_a=runs_a[0].method,
         method_b=runs_b[0].method,
         self_a=self_a,
         self_b=self_b,
         cross=cross,
-        noise_floor=min(self_a.lower_bound, self_b.lower_bound),
+        p_value=p_value,
+        min_p=min_p,
+        min_effect=min_effect,
+        alpha=alpha,
     )

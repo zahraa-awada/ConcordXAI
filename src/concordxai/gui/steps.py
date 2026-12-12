@@ -43,8 +43,8 @@ STEPS = [
     )),
     Step("5 Noise", "Is the disagreement real, or just seed noise?", RUN, (
         "Each method compared with itself across seeds: how much it varies on its own.",
-        "The methods compared with each other, next to that noise floor.",
-        "A verdict for every pair: disagreement beyond noise, or within noise.",
+        "The methods compared with each other, next to that noise.",
+        "A verdict for every pair: beyond noise, beyond noise but small, or within noise.",
     )),
     Step("6 Local", "SHAP vs LIME, one row at a time", RUN, (
         "SHAP and LIME side by side for one explained row.",
