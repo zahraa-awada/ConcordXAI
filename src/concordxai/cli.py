@@ -29,10 +29,9 @@ import pandas as pd
 from concordxai import __version__
 from concordxai.logging_config import setup_logging
 from concordxai.report import export_all, noise_results
-from concordxai.session import Analysis, Settings
+from concordxai.session import Analysis, Settings, seed_explainers
 from concordxai.core import plots
 from concordxai.core.diagnostics import correlated_pairs, model_performance
-from concordxai.core.explainers import explain_lime, explain_permutation, explain_shap
 from concordxai.core.stability import noise_baseline
 from concordxai.io.export import (
     ALL_FEATURE_METRICS,
@@ -202,11 +201,7 @@ def step_explain(session: dict, out: Path) -> None:
     data = prepare_data(X, y, n_explain=n_rows, seed=0)
     class_index = 1 if len(model.classes_) > 1 else 0
     print(f"  Explaining the probability of class {model.classes_[class_index]!r}")
-    explainers = {
-        "shap": lambda seed: explain_shap(model, data["X_background"], data["X_explain"], seed, class_index),
-        "lime": lambda seed: explain_lime(model, data["X_train"], data["X_explain"], seed, class_index),
-        "permutation": lambda seed: explain_permutation(model, data["X_test"], data["y_test"], seed),
-    }
+    explainers = seed_explainers(model, data, class_index)
 
     seeds = list(range(n_seeds))
     runs = {}
@@ -349,7 +344,7 @@ def run_batch(args: argparse.Namespace) -> int:
             methods=_methods(args.methods) if args.methods else defaults.methods,
             n_seeds=args.seeds, n_background=args.background, n_explain=args.explain,
             k=args.k if args.k is not None else defaults.k, n_repeats=args.repeats,
-            class_index=_class_index(analysis, args.class_name))
+            class_index=_class_index(analysis, args.class_name), vary_data=not args.fixed_data)
         print(f"Explaining class {analysis.classes[settings.class_index]} with "
               f"{', '.join(_name(m) for m in settings.methods)} ({settings.n_seeds} seeds each)")
         analysis.run(settings, progress=_progress)
@@ -393,6 +388,9 @@ def main(argv: list[str] | None = None) -> int:
     batch.add_argument("--k", type=int, help="top features for the top-k metrics (default: 5)")
     batch.add_argument("--repeats", type=int, default=defaults.n_repeats,
                        help=f"permutation repeats (default: {defaults.n_repeats})")
+    batch.add_argument("--fixed-data", action="store_true",
+                       help="keep the same background, explained rows and test set for every seed, so the "
+                            "noise baseline covers only the explainers' own randomness")
     args = parser.parse_args(argv)
 
     given = [name for name in ("model", "test", "label") if getattr(args, name)]

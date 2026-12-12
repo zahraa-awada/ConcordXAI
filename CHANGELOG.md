@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- "Vary the data across seeds" setting (on by default; `--fixed-data` on the command line turns it off): each seed also draws a new SHAP background sample and bootstraps the explained rows and the test set, so the noise baseline includes the variation that comes from the choice of data, not only the explainers' own randomness.
+
 ## [0.1.0] - 2026-12-07
 
 First public release.

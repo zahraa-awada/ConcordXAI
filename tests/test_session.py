@@ -2,7 +2,9 @@
 
 import pytest
 
-from concordxai.session import Analysis, Cancelled, Settings, format_remaining, remaining_seconds
+import numpy as np
+
+from concordxai.session import Analysis, Cancelled, Settings, bootstrap_rows, format_remaining, remaining_seconds
 
 
 @pytest.fixture
@@ -112,3 +114,40 @@ def test_progress_shows_time_left(loaded):
     assert "left" not in texts[0]
     assert all("left" in t for t in texts[1:-1])
     assert texts[-1] == "Finished"
+
+# With the default settings each seed also draws new data; with vary_data=False only the seed changes.
+def test_vary_data_resamples_rows_for_each_seed(loaded):
+    runs = loaded.run(Settings(methods=["shap", "lime", "permutation"], n_seeds=2, n_background=5,
+                               n_explain=4, k=2, n_repeats=2))
+    shap0, shap1 = runs["shap"]
+    lime0 = runs["lime"][0]
+    assert shap0.global_rows is not None and len(shap0.global_rows) == 4
+    assert not np.array_equal(shap0.global_rows, shap1.global_rows)  # a new bootstrap per seed
+    assert not np.array_equal(shap0.global_rows, lime0.global_rows)  # and per method
+    assert shap0.values.shape == (4, 4)  # the same explained rows, so the local comparison still works
+    assert all(r.settings["vary_data"] for rs in runs.values() for r in rs)
+
+
+def test_fixed_data_uses_the_same_rows(loaded):
+    runs = loaded.run(Settings(methods=["shap", "permutation"], n_seeds=2, n_background=5, n_explain=4, k=2,
+                               n_repeats=2, vary_data=False))
+    assert all(r.global_rows is None and "vary_data" not in r.settings for rs in runs.values() for r in rs)
+
+
+# Seed 0 keeps the default background; later seeds draw a new one from the reference data.
+def test_shap_background_changes_with_the_seed(loaded, monkeypatch):
+    import concordxai.session as session
+    backgrounds = []
+    real = session.explain_shap
+    monkeypatch.setattr(session, "explain_shap",
+                        lambda model, background, *args, **kw: backgrounds.append(background) or real(
+                            model, background, *args, **kw))
+    loaded.run(Settings(methods=["shap", "lime"], n_seeds=3, n_background=5, n_explain=3, k=2))
+    assert backgrounds[0].equals(loaded.data["X_background"])
+    assert not backgrounds[1].index.equals(backgrounds[2].index)
+
+
+def test_bootstrap_rows():
+    rows = bootstrap_rows(10, seed=3)
+    assert len(rows) == 10 and rows.min() >= 0 and rows.max() < 10
+    assert np.array_equal(rows, bootstrap_rows(10, seed=3))
