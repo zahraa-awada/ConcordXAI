@@ -158,7 +158,7 @@ def step_load(out: Path) -> dict:
         model = load_model(path)
         return Path(path), model, check_compatibility(model, X, y)
 
-    model_path, model, X = _ask_until_ok("Model file (.joblib or .pkl)", model_for_data)
+    model_path, model, X = _ask_until_ok("Model file (.joblib, .pkl or .skops)", model_for_data)
     print(f"  OK: {type(model).__name__} with classes {list(model.classes_)}")
 
     pairs = correlated_pairs(X)
@@ -374,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"concordxai {__version__}")
     parser.add_argument("--out", default="concordxai_results", help="folder for the results (default: concordxai_results)")
     batch = parser.add_argument_group("run without questions")
-    batch.add_argument("--model", help="trained scikit-learn classifier (.joblib or .pkl)")
+    batch.add_argument("--model", help="trained scikit-learn classifier (.joblib, .pkl or .skops)")
     batch.add_argument("--test", help="test data (CSV) with the label column")
     batch.add_argument("--label", help="name of the label column")
     batch.add_argument("--train", help="training data (CSV), optional: reference data for SHAP and LIME")
