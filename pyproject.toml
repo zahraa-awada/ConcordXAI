@@ -40,7 +40,8 @@ dependencies = [
 
 [project.optional-dependencies]
 gui = []  # kept so `pip install "concordxai[gui]"` and the CI command still work; the GUI is now included
-dev = ["pytest>=7.4", "pytest-cov>=4.1"]
+skops = ["skops>=0.9"]  # optional: safer loading of .skops model files
+dev = ["pytest>=7.4", "pytest-cov>=4.1", "skops>=0.9"]
 examples = ["python-calamine", "xlrd"]  # only to rebuild examples/ from the raw .xls file
 
 [project.urls]
