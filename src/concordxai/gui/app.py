@@ -37,7 +37,7 @@ RESULTS, AGREEMENT, NOISE, LOCAL, DIAGNOSTICS, EXPORT = 2, 3, 4, 5, 6, 7
 
 # Texts of the Help menu: (window title, text).
 HOW_TO = ("How to use ConcordXAI", """\
-1 Load — choose your trained scikit-learn model (.joblib / .pkl), a test CSV with the labels and, \
+1 Load — choose your trained scikit-learn model (.joblib / .pkl / .skops), a test CSV with the labels and, \
 optionally, the training CSV. Pick the label column and press Check.
 2 Settings — choose the methods and settings, then Run. The window stays usable while it runs.
 3 Results — what each method says on its own.

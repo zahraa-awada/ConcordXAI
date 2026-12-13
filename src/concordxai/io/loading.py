@@ -10,7 +10,27 @@ import joblib
 import numpy as np
 import pandas as pd
 
-MODEL_EXTENSIONS = {".joblib", ".pkl", ".pickle"}
+MODEL_EXTENSIONS = {".joblib", ".pkl", ".pickle", ".skops"}
+
+
+class UntrustedModelError(ValueError):
+    """A .skops file contains types that are not trusted, so it is not loaded."""
+
+
+# Opens a .skops file only if it contains no untrusted types (needs the optional skops package).
+def _load_skops(path: Path):
+    try:
+        import skops.io as sio
+    except ImportError as e:
+        raise ImportError(
+            'Loading .skops files needs the optional dependency skops: pip install "concordxai[skops]"'
+        ) from e
+    untrusted = sio.get_untrusted_types(file=path)
+    if untrusted:
+        raise UntrustedModelError(
+            f"Refusing to load {path.name}: it contains untrusted types {sorted(untrusted)}."
+        )
+    return sio.load(path, trusted=[])
 
 
 # Opens a saved scikit-learn model and checks it can be explained.
@@ -23,7 +43,12 @@ def load_model(path: str | Path):
         raise ValueError(f"Model file must be one of {sorted(MODEL_EXTENSIONS)}, got '{path.suffix}'.")
 
     try:
-        model = joblib.load(path)
+        if path.suffix.lower() == ".skops":
+            model = _load_skops(path)
+        else:
+            model = joblib.load(path)
+    except (ImportError, UntrustedModelError):
+        raise
     except Exception as e:  # corrupted file, missing library, not a model file...
         raise ValueError(f"Could not load the model from {path.name}: {e}") from e
 

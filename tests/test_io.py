@@ -63,10 +63,28 @@ def test_load_model_without_predict_proba(tmp_path, data):
         load_model(path)
 
 
+
 def test_load_model_not_fitted(tmp_path):
     path = tmp_path / "unfitted.joblib"
     joblib.dump(LogisticRegression(), path)
     with pytest.raises(ValueError):
+        load_model(path)
+
+
+# ---- .skops support ----
+
+def test_load_model_skops(tmp_path, data):
+    sio = pytest.importorskip("skops.io")
+    path = tmp_path / "model.skops"
+    sio.dump(data[0], path)
+    assert hasattr(load_model(path), "predict_proba")
+
+
+def test_load_model_skops_untrusted_type_refused(tmp_path):
+    sio = pytest.importorskip("skops.io")
+    path = tmp_path / "bad.skops"
+    sio.dump(np.random.default_rng(0).normal, path)
+    with pytest.raises(ValueError, match="untrusted"):
         load_model(path)
 
 
