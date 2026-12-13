@@ -5,6 +5,8 @@ For every scenario, 300 analyses of 5 seeds per method are run, and the share of
 saved to simulation_results.csv. Run: python simulation.py (about 30 seconds).
 """
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -42,4 +44,4 @@ for name, pattern_b, noise_a, noise_b in SCENARIOS:
                                      ("Within noise", "Beyond noise, small", "Beyond noise")}})
     print(f"{name}: {dict(shares.round(3))}")
 
-pd.DataFrame(rows).round(3).to_csv("simulation_results.csv", index=False)
+pd.DataFrame(rows).round(3).to_csv(Path(__file__).with_name("simulation_results.csv"), index=False)
