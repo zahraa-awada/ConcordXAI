@@ -1,12 +1,12 @@
 import numpy as np
 import pytest
-
+from importlib.metadata import version
 import concordxai
 from concordxai.core import Explanation
 
 
 def test_version():
-    assert concordxai.__version__ == "0.1.0"
+    assert concordxai.__version__ == version("concordxai")
 
 
 def test_local_explanation_global_importance():

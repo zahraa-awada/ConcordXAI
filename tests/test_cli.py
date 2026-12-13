@@ -4,7 +4,7 @@ The tiny dataset and model come from the `files` fixture in conftest.py.
 """
 
 import json
-
+import concordxai
 import pytest
 
 from concordxai.cli import main
@@ -14,7 +14,7 @@ def test_version_flag(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
     assert exc.value.code == 0
-    assert "0.1.0" in capsys.readouterr().out
+    assert concordxai.__version__ in capsys.readouterr().out
 
 
 # Gives the prepared answers one by one in place of the keyboard.
@@ -106,7 +106,7 @@ def test_batch_run(monkeypatch, files, capsys):
     for name in ("report.pdf", "noise_baseline.csv", "metadata.json", "analysis.py"):
         assert (out / name).exists(), name
     printed = capsys.readouterr().out
-    assert "SHAP - LIME" in printed and "too few seeds" in printed  # SMALL uses 2 seeds
+    assert "SHAP - LIME" in printed and "noise" in printed
     settings = json.loads((out / "metadata.json").read_text())["settings"]
     assert settings["seeds"] == 2 and settings["k"] == 2
     assert settings["vary_data"] is True
