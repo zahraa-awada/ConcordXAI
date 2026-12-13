@@ -22,7 +22,7 @@ def _load_skops(path: Path):
     try:
         import skops.io as sio
     except ImportError as e:
-        raise ImportError(
+        raise ValueError(
             'Loading .skops files needs the optional dependency skops: pip install "concordxai[skops]"'
         ) from e
     untrusted = sio.get_untrusted_types(file=path)
@@ -47,7 +47,7 @@ def load_model(path: str | Path):
             model = _load_skops(path)
         else:
             model = joblib.load(path)
-    except (ImportError, UntrustedModelError):
+    except UntrustedModelError:
         raise
     except Exception as e:  # corrupted file, missing library, not a model file...
         raise ValueError(f"Could not load the model from {path.name}: {e}") from e

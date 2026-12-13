@@ -9,9 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - "Vary the data across seeds" setting (on by default; `--fixed-data` turns it off).
 - Effect size in the noise baseline, with a "Beyond noise, small" verdict below 0.1 (1/k for top-k metrics).
 - Support for loading `.skops` model files, with checks that reject untrusted types; available through the optional `skops` dependency.
+- Warning when the model's ROC AUC is below 0.7.
+- Warning when the top-k features include a tie.
+- `examples/simulation/`, which checks how often the noise verdict is wrong.
 
 ### Changed
 - The noise verdict uses a permutation test (p <= 0.05) instead of mean − 2 SD.
+- Tied attributions get average ranks, and in agreement a tie only matches a tie.
 
 ## [0.1.0] - 2026-12-07
 

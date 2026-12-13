@@ -40,7 +40,7 @@ class LoadTab(tk.Frame):
         left = style.page(self)
         left.grid(row=0, column=0, sticky="new", padx=(32, 24), pady=28)
         style.heading(left, "Load your model and data").pack(anchor="w", pady=(0, 20))
-        self._file_row(left, "Trained model (.joblib / .pkl)", self.model_path, MODEL_FILES)
+        self._file_row(left, "Trained model (.joblib / .pkl / .skops)", self.model_path, MODEL_FILES)
         self._file_row(left, "Test data (CSV, with labels) — required", self.test_path, CSV_FILES)
         self._file_row(left, "Training data (CSV) — optional, better background for SHAP and LIME",
                        self.train_path, CSV_FILES)
