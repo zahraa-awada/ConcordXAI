@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use ConcordXAI, please cite it as below."
 title: "ConcordXAI: A desktop tool for measuring disagreement between post hoc explanations"
 type: software
-version: 0.1.0
+version: 0.2.0
 license: MIT
 repository-code: "https://github.com/zahraa-awada/ConcordXAI"
 keywords:
@@ -22,5 +22,5 @@ authors:
     given-names: "Noor"
     affiliation: "Lebanese American University"
 
-date-released: "2026-12-07"
+date-released: "2026-12-13"
 doi: "10.5281/zenodo.24950943"
