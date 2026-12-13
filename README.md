@@ -32,7 +32,6 @@ python -m venv .venv
 pip install -e ".[dev]"
 pytest                          # runs the tests
 ```
-```
 
 ## Usage
 
@@ -41,14 +40,10 @@ pytest                          # runs the tests
 ```bash
 python -m concordxai
 ```
-For safer loading of supported model files in the `.skops` format, install the optional dependency:
-
-```bash
-pip install "concordxai[skops]"
 
 The window guides you through eight steps:
 
-1. **Load**:a trained scikit-learn classifier (`.joblib`, `.pkl` or `.skops`), the test data (CSV with the label column) and, optionally, the training data.
+1. **Load**: a trained scikit-learn classifier (`.joblib`, `.pkl` or `.skops`), the test data (CSV with the label column) and, optionally, the training data.
 2. **Settings**: the methods, the number of seeds and the other settings, then **Run**.
 3. **Results**: what each method finds on its own.
 4. **Agreement**: how far the methods agree, per pair.
