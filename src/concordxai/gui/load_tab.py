@@ -15,7 +15,7 @@ from concordxai.session import Analysis
 from concordxai.gui.style import Fonts
 from concordxai.io.loading import guess_label_column, read_columns
 
-MODEL_FILES = [("Model files", "*.joblib *.pkl *.pickle"), ("All files", "*.*")]
+MODEL_FILES = [("Model files", "*.joblib *.pkl *.pickle *.skops"), ("All files", "*.*")]
 CSV_FILES = [("CSV files", "*.csv"), ("All files", "*.*")]
 ERRORS = (ValueError, TypeError, FileNotFoundError, OSError)
 
