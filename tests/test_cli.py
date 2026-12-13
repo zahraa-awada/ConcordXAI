@@ -4,7 +4,7 @@ The tiny dataset and model come from the `files` fixture in conftest.py.
 """
 
 import json
-
+import concordxai
 import pytest
 
 from concordxai.cli import main
@@ -14,7 +14,7 @@ def test_version_flag(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
     assert exc.value.code == 0
-    assert "0.1.0" in capsys.readouterr().out
+    assert concordxai.__version__ in capsys.readouterr().out
 
 
 # Gives the prepared answers one by one in place of the keyboard.
